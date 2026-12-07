@@ -54,7 +54,7 @@ button.activo { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accen
 button:disabled { opacity: 0.45; cursor: default; }
 button.peligro { border-color: var(--bad); color: var(--bad); }
 .check { flex-direction: row; align-items: center; gap: 10px; font-size: 0.95rem; color: var(--fg); min-height: 44px; }
-.check input { width: 22px; height: 22px; }
+.check input { width: 22px; height: 22px; flex: 0 0 auto; }
 .nota { font-size: 0.92rem; color: var(--muted); margin: 0; }
 .datos { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 0.92rem; margin: 0; }
 .datos dt { color: var(--muted); }
@@ -73,13 +73,14 @@ button.peligro { border-color: var(--bad); color: var(--bad); }
 #modo { position: absolute; z-index: 1000; left: 50%; transform: translateX(-50%); top: 10px; max-width: calc(100% - 120px); cursor: default;
   background: var(--fg); color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 0.95rem; display: flex; gap: 8px;
   align-items: center; flex-wrap: wrap; justify-content: center; }
+#modo[hidden] { display: none; }
 #modo button { min-height: 44px; padding: 4px 12px; background: #fff; }
 #sinRed { position: absolute; z-index: 1001; left: 60px; right: 60px; top: 10px; background: #8f5508; color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 0.95rem; text-align: center; }
 #desfase { position: absolute; z-index: 1000; left: 10px; bottom: 24px; max-width: calc(100% - 20px); background: rgba(26,31,20,0.88); color: #fff;
   padding: 8px 12px; border-radius: 6px; font-size: 0.95rem; font-variant-numeric: tabular-nums; pointer-events: none; }
 #desfase b { font-size: 1.1rem; }
 #toast { position: fixed; z-index: 2000; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--fg); color: #fff;
-  padding: 10px 16px; border-radius: 6px; max-width: min(90vw, 520px); font-size: 0.95rem; }
+  padding: 10px 16px; border-radius: 6px; width: max-content; max-width: min(90vw, 520px); font-size: 0.95rem; }
 #toast.mal { background: var(--bad); }
 .etiqueta-ab { background: #b3261e; color: #fff; font-weight: 700; border-radius: 50%; width: 26px; height: 26px;
   display: grid; place-items: center; border: 2px solid #fff; font-size: 14px; }
@@ -91,6 +92,8 @@ details ol { margin: 6px 0 0; padding-left: 1.2em; display: flex; flex-direction
 .pieza button, .zona-item button { min-height: 44px; padding: 4px 12px; font-size: 0.9rem; }
 .zona-item { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: end; padding: 8px; border: 1px solid var(--line); border-radius: 6px; margin-top: 6px; }
 .zona-item .t { font-weight: 600; font-size: 0.92rem; grid-column: 1 / -1; }
+#subsolado .zona-item .fila { align-items: end; }
+#subsolado .zona-item .fila > select { grid-column: 1 / -1; }
 .boton-gps { width: 44px; height: 44px; font-size: 24px; line-height: 1; padding: 0; border-radius: 6px; border: 2px solid rgba(0,0,0,0.25);
   background: #fff; color: #1565c0; cursor: pointer; }
 .boton-gps.activo { background: #1565c0; color: #fff; }
@@ -131,9 +134,13 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
       <button id="bCargarUsb" type="button">Cargar campo del USB</button>
       <label class="boton" for="fZip" style="flex-direction:row;align-items:center;color:var(--accent);font-size:0.95rem">Cargar .zip</label>
       <input id="fZip" type="file" accept=".zip,application/zip" hidden>
+      <button id="bCargarSub" type="button">Cargar Subsolado</button>
+      <input id="fSubZip" type="file" accept=".zip,application/zip" hidden>
     </div>
     <p class="nota">Abre un campo ya generado (carpeta <code>AgGPS</code> o su .zip) para retocarlo encima del original. Si la pantalla ya ha trabajado en él, se ve también lo plantado.</p>
+    <p class="nota"><b>Cargar Subsolado:</b> abre lo que exporta la pantalla después de subsolar (su carpeta <code>AgGPS</code> o un .zip) para plantar con el mismo rumbo: eliges la recta AB, la linde y qué hacer con el agua y los caminos.</p>
     <div id="camposLeidos" class="botones"></div>
+    <div id="subsolado" hidden></div>
     <div id="plantado" hidden>
       <h3 id="plantadoTitulo" style="margin:4px 0 0;font-size:0.98rem"></h3>
       <p id="plantadoFecha" class="nota"></p>
@@ -829,7 +836,11 @@ const Nucleo = (function () {
         : anillos.map((a, k) => { const en = a.map(plB.a); return [fecha, hh.cero, null, k + 1, cam, Math.abs(areaFirmada(en)) / 10000, perimetro(en), null, null, null, null]; });
       archivos.push({ ruta: base + 'Boundary.shp', datos: b.shp }, { ruta: base + 'Boundary.shx', datos: b.shx },
         { ruta: base + 'Boundary.dbf', datos: dbf(BOUNDARY, filasB, f) });
-      const lineas = [{ nombre: 'plantacion', seg: [r.ab.a, r.ab.b] }, ...r.partidores];
+      // Las líneas de referencia del subsolado (agua, caminos, cabeceras) van detrás, con su nombre: la pantalla las
+      // sigue enseñando. Nombre como mucho de 40 letras (ancho del campo Name).
+      const refs = (c.diseno.referencias || []).filter((x) => x.coords && x.coords.length >= 2)
+        .map((x) => ({ nombre: String(x.nombre || 'referencia').slice(0, 40), seg: x.coords }));
+      const lineas = [{ nombre: 'plantacion', seg: [r.ab.a, r.ab.b] }, ...r.partidores, ...refs];
       const s = shp(3, lineas.map((l) => l.seg));
       archivos.push({ ruta: base + 'Swaths.shp', datos: s.shp }, { ruta: base + 'Swaths.shx', datos: s.shx },
         // Como las escribe la oficina (Farm Works): sin Version, UniqueID, Operation ni NumRows, Length/Dist1/Dist2
@@ -981,7 +992,8 @@ const Nucleo = (function () {
     const sw = parseFloat((tabla[i] || {}).SwathWidth);
     if (sw > 0) out.calle = sw;
     out.ancla = { fila: A };
-    out.partidores = tabla.filter((f) => /^partidor/i.test(f.Name || '')).length;
+    // Solo los que escribe paquete() («partidor 3», «partidor 3.2»): una referencia del subsolado puede llamarse «Partidor…».
+    out.partidores = tabla.filter((f) => /^partidor \d+(\.\d+)?$/.test(f.Name || '')).length;
     const lshp = leer('LineFeature.shp');
     const trans = lshp ? leerShp(lshp).map((g) => g[0]).filter((l) => l && l.length >= 2) : [];
     if (!trans.length) { out.avisos.push('No trae transversales: falta la distancia entre árboles.'); return out; }
@@ -1337,7 +1349,8 @@ const Nucleo = (function () {
     for (let i = 0; i < n; i++) {
       const metodo = dv.getUint16(c + 10, true), tam = dv.getUint32(c + 20, true), ln = dv.getUint16(c + 28, true);
       const lx = dv.getUint16(c + 30, true), lc = dv.getUint16(c + 32, true), off = dv.getUint32(c + 42, true);
-      const ruta = new TextDecoder().decode(b.subarray(c + 46, c + 46 + ln));
+      // un .zip hecho en Windows con herramientas viejas (Compress-Archive) separa con «\»
+      const ruta = new TextDecoder().decode(b.subarray(c + 46, c + 46 + ln)).replace(/\\/g, '/');
       const ini = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), crudo = b.subarray(ini, ini + tam);
       if (!ruta.endsWith('/')) {
         let datos = crudo;
@@ -1350,7 +1363,252 @@ const Nucleo = (function () {
     return out;
   }
 
-  return { calcular, contarDentro, unirDiccionario, leerCampo, agruparCampos, esArchivoCampo: (ruta, nombre) => ARCHIVOS_CAMPO.test(nombre) || ARCHIVOS_TRABAJO.test(nombre) || esDiseno(ruta), leerTrabajo, compararPlantado, leerTiff, gradientes, clasificarPendientes, leerShp, leerDbf, unzip, paquete, zip, nombreSeguro, plano, cerrar, dentro, areaFirmada, cp1252, rumboRad };
+  /* --------------------------------------------------------- subsolado */
+  /* Carpeta AgGPS que exporta la pantalla después de subsolar. La pantalla guarda las rectas AB y las curvas que
+     ha usado el tractorista (las pasadas son paralelas a ellas a su ancho), no cada pasada. El tipo de cada línea
+     solo está en su nombre: en el archivo solo se distingue recta (Id 0), curva (1) y cabecera (7). */
+  const ARCHIVOS_SUBSOLADO = /^(boundary|swaths|pointfeature|polygons)\.(shp|dbf)$/i;
+  function tipoLinea(nombre, id) {
+    const n = String(nombre || '').toLowerCase();
+    if (/partidor|camino/.test(n)) return 'partidor';
+    if (/per[ií]metro|cabecera|linde/.test(n) || id === 7) return 'perimetro';
+    if (/agua|arroyo|cauce|desag|vaguada|escorrent/.test(n)) return 'agua';
+    if (/subsol|p[uú]as/.test(n)) return 'subsolado';
+    if (/plantac/.test(n)) return 'plantacion';
+    return id === 1 ? 'curva' : 'recta';
+  }
+  const llValido = (p) => p && isFinite(p[0]) && isFinite(p[1]) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90 && !(p[0] === 0 && p[1] === 0);
+  /* Partes de un polígono ESRI -> [[exterior, huecos...]...]. Exteriores en sentido horario, huecos al revés; un
+     «hueco» que no cae dentro de ninguna pieza es una pieza dibujada al revés (otro programa) y se queda como pieza. */
+  function poligonosDePartes(partesCrudas) {
+    const partes = partesCrudas.map(cerrar).filter((r) => r.length >= 4);
+    const ext = partes.filter((r) => areaFirmada(r) <= 0), huecos = partes.filter((r) => areaFirmada(r) > 0);
+    const poligonos = (ext.length ? ext : partes).map((r) => [r]);
+    if (ext.length) for (const h of huecos) { const p = poligonos.find((q) => dentro(h[0], [q[0]])); if (p) p.push(h); else poligonos.push([h]); }
+    return poligonos;
+  }
+  function areaHa(poligonos) {
+    if (!poligonos.length) return 0;
+    const pl = plano(...poligonos[0][0][0]);
+    return poligonos.reduce((s, p) => s + p.reduce((t, r, j) => t + (j ? -1 : 1) * Math.abs(areaFirmada(r.map(pl.a))), 0), 0) / 10000;
+  }
+  /* -> {campos: [{cliente, finca, campo, lineas, linde, lindeHa, obstaculos}], recintos: [{nombre, poligonos, ha}]}.
+     Un campo es cualquier carpeta con Swaths, aunque no traiga linde (lo normal en el subsolado). Los recintos son los
+     polígonos sueltos que vengan en el USB (polygons.shp en la raíz: recintos SIGPAC que alguien dejó ahí). */
+  function leerSubsolado(archivos) {
+    const porCarpeta = new Map();
+    for (const a of archivos) {
+      const partes = a.ruta.split('/').filter(Boolean), nombre = partes.pop();
+      if (!ARCHIVOS_SUBSOLADO.test(nombre)) continue;
+      const k = partes.join('/');
+      if (!porCarpeta.has(k)) porCarpeta.set(k, {});
+      porCarpeta.get(k)[nombre.toLowerCase()] = a.datos;
+    }
+    const campos = [], recintos = [], tabla = (b) => { try { return b ? leerDbf(b) : []; } catch (e) { return []; } };
+    for (const [carpeta, f] of porCarpeta) {
+      if (f['polygons.shp']) {
+        const t = tabla(f['polygons.dbf']);
+        leerShp(f['polygons.shp']).forEach((g, k) => {
+          const pols = poligonosDePartes(g.map((r) => r.filter(llValido)));
+          if (!pols.length) return;
+          const a = t[k] || {}, nombre = a.recinto ? 'Recinto ' + a.recinto + (a.parcela ? ' (parcela ' + a.parcela + ')' : '') : (a.Name || a.nombre || 'Polígono ' + (k + 1));
+          recintos.push({ nombre, ref: a.idPanel || '', poligonos: pols, ha: areaHa(pols) });
+        });
+      }
+      if (!f['swaths.shp']) continue;
+      const p = carpeta.split('/'), i = p.findIndex((x) => x.toLowerCase() === 'data');
+      const [cliente, finca, campo] = i >= 0 && p.length - i - 1 >= 3 ? p.slice(i + 1, i + 4) : ['', '', p[p.length - 1] || 'Campo'];
+      const t = tabla(f['swaths.dbf']), lineas = [];
+      leerShp(f['swaths.shp']).forEach((g, k) => {
+        const a = t[k] || {}, nombre = a.Name || 'línea ' + (k + 1), pts = (g[0] || []).filter(llValido);
+        if (/^deleted$/i.test(nombre) || pts.length < 2) return;  // la pantalla deja las borradas como «DELETED»
+        const idN = parseInt(a.Id, 10), id = isFinite(idN) ? idN : (pts.length > 2 ? 1 : 0), ancho = parseFloat(a.SwathWidth);
+        lineas.push({ n: lineas.length, nombre, id, tipo: tipoLinea(nombre, id), coords: pts, recta: id === 0 && pts.length === 2,
+          ancho: ancho > 0 ? ancho : null, importada: /^importado\s*-\s*/i.test(nombre) });
+      });
+      let linde = null, lindeHa = 0;
+      if (f['boundary.shp']) { linde = poligonosDePartes(leerShp(f['boundary.shp']).flat().map((r) => r.filter(llValido))); lindeHa = areaHa(linde); if (!linde.length) linde = null; }
+      const obstaculos = [];
+      if (f['pointfeature.shp']) {
+        const tp = tabla(f['pointfeature.dbf']);
+        leerShp(f['pointfeature.shp']).forEach((g, k) => {
+          const a = tp[k] || {}, q = g[0] && g[0][0];
+          if (a.Id === '905' || a.Id === '904' || !llValido(q)) return;  // plantas y marcas del operario no son obstáculos
+          obstaculos.push({ nombre: a.Name || 'punto', punto: q });
+        });
+      }
+      campos.push({ cliente, finca, campo, lineas, linde, lindeHa, obstaculos });
+    }
+    campos.sort((a, b) => (a.cliente + a.finca + a.campo).localeCompare(b.cliente + b.finca + b.campo, 'es'));
+    return { campos, recintos };
+  }
+
+  /* Distancia de q a la polilínea `pts` (en metros, todo en el plano) y si cae a su través (no más allá de un extremo). */
+  function aPolilinea(q, pts) {
+    let mejor = { d: Infinity, dentro: false };
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1], L2 = (bx - ax) ** 2 + (by - ay) ** 2;
+      const t = L2 ? ((q[0] - ax) * (bx - ax) + (q[1] - ay) * (by - ay)) / L2 : 0, k = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(q[0] - ax - k * (bx - ax), q[1] - ay - k * (by - ay));
+      if (d < mejor.d) mejor = { d, dentro: (t > 0 || i > 0) && (t < 1 || i < pts.length - 2) };
+    }
+    return mejor;
+  }
+  /* Puntos de la polilínea cada `cada` m (con sus vértices). */
+  function muestras(pts, cada) {
+    const out = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const L = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), n = Math.max(1, Math.ceil(L / cada));
+      for (let k = 1; k <= n; k++) out.push([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k / n, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k / n]);
+    }
+    return out;
+  }
+  /* Parejas de líneas que van juntas a una distancia casi fija: los dos bordes de un cauce o de un camino
+     («linea de agua 1» y su «1.1» a 8 m, los dos «Partidor» de un camino de 8,1 m). Solo entre líneas del mismo tipo
+     y de agua o partidor. -> [[i, j, ancho medio en m]] con índices de `lineas`. */
+  function emparejarLineas(lineas, maximo) {
+    const MAX = maximo || 30, cand = [];
+    if (!lineas.length) return [];
+    const pl = plano(...lineas[0].coords[0]), en = lineas.map((l) => l.coords.map(pl.a));
+    for (let i = 0; i < lineas.length; i++) for (let j = i + 1; j < lineas.length; j++) {
+      const a = lineas[i], b = lineas[j];
+      if (a.tipo !== b.tipo || !['agua', 'partidor'].includes(a.tipo)) continue;
+      const medir = (x, y) => { const ds = muestras(x, 5).map((q) => aPolilinea(q, y)).filter((m) => m.dentro).map((m) => m.d); return ds; };
+      const d1 = medir(en[i], en[j]), d2 = medir(en[j], en[i]);
+      const n1 = muestras(en[i], 5).length, n2 = muestras(en[j], 5).length;
+      if (d1.length < 0.5 * n1 && d2.length < 0.5 * n2) continue;  // casi no se solapan a lo largo
+      const ds = d1.length >= d2.length ? d1 : d2, media = ds.reduce((s, x) => s + x, 0) / ds.length;
+      const desv = Math.sqrt(ds.reduce((s, x) => s + (x - media) ** 2, 0) / ds.length);
+      if (media > 0.2 && media <= MAX && desv <= 0.15 * media + 0.5) cand.push([i, j, media]);
+    }
+    cand.sort((x, y) => x[2] - y[2]);
+    const usadas = new Set(), out = [];
+    for (const c of cand) if (!usadas.has(c[0]) && !usadas.has(c[1])) { usadas.add(c[0]); usadas.add(c[1]); out.push(c); }
+    return out;
+  }
+  /* Tramo de la polilínea X (en el plano) que va a través de Y: del primer al último punto (muestreado cada 5 m) que
+     cae frente a Y, con los vértices de X que quedan en medio. Si casi nada cae enfrente, X entera. */
+  function tramoFrente(X, Y) {
+    const s = [0];
+    for (let i = 1; i < X.length; i++) s.push(s[i - 1] + Math.hypot(X[i][0] - X[i - 1][0], X[i][1] - X[i - 1][1]));
+    const en = (d) => { let i = 1; while (i < X.length - 1 && s[i] < d) i++; const L = s[i] - s[i - 1] || 1, k = Math.max(0, Math.min(1, (d - s[i - 1]) / L)); return [X[i - 1][0] + k * (X[i][0] - X[i - 1][0]), X[i - 1][1] + k * (X[i][1] - X[i - 1][1])]; };
+    const total = s[s.length - 1], n = Math.max(1, Math.ceil(total / 5));
+    let d0 = null, d1 = null;
+    for (let k = 0; k <= n; k++) { const d = total * k / n; if (aPolilinea(en(d), Y).dentro) { if (d0 === null) d0 = d; d1 = d; } }
+    if (d0 === null || d1 - d0 < 1) return X;
+    return [en(d0), ...X.filter((_, i) => s[i] > d0 && s[i] < d1), en(d1)];
+  }
+  /* Franja entre dos bordes (una pareja): el contorno va por un borde y vuelve por el otro, solo en el tramo en que
+     van juntos (una recta de 5 km de la pantalla frente a un borde de 300 m no hace una franja de 5 km). */
+  function franjaEntre(a, b) {
+    const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    const pl = plano(...a[0]), A0 = a.map(pl.a), B0 = b.map(pl.a), A = tramoFrente(A0, B0), B = tramoFrente(B0, A0);
+    const igual = d(A[0], B[0]) + d(A[A.length - 1], B[B.length - 1]), cruzado = d(A[0], B[B.length - 1]) + d(A[A.length - 1], B[0]);
+    const vuelta = igual <= cruzado ? B.slice().reverse() : B.slice();
+    return cerrar([...A, ...vuelta].map((p) => pl.de(p[0], p[1])));
+  }
+  /* Banda de `ancho` m centrada en una sola línea (un cauce dibujado por su centro). En los codos el desplazamiento se
+     alarga (inglete) para que la banda no se estreche. */
+  function bandaDe(coords, ancho) {
+    const pl = plano(...coords[0]), P = coords.map(pl.a), h = ancho / 2, izq = [], der = [];
+    const normal = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); return L ? [-(b[1] - a[1]) / L, (b[0] - a[0]) / L] : null; };
+    for (let i = 0; i < P.length; i++) {
+      const n1 = i > 0 ? normal(P[i - 1], P[i]) : null, n2 = i < P.length - 1 ? normal(P[i], P[i + 1]) : null;
+      const m = n1 && n2 ? [n1[0] + n2[0], n1[1] + n2[1]] : (n1 || n2 || [0, 0]), Lm = Math.hypot(m[0], m[1]) || 1;
+      const n = [m[0] / Lm, m[1] / Lm], f = h / Math.max(n1 && n2 ? n[0] * n1[0] + n[1] * n1[1] : 1, 0.3);
+      izq.push(pl.de(P[i][0] + n[0] * f, P[i][1] + n[1] * f)); der.push(pl.de(P[i][0] - n[0] * f, P[i][1] - n[1] * f));
+    }
+    return cerrar([...izq, ...der.reverse()]);
+  }
+  /* Metros de la polilínea que caen dentro de los polígonos (para saber a qué recinto sirve una AB). */
+  function largoDentro(coords, poligonos) {
+    if (!poligonos.length) return 0;
+    const pl = plano(...poligonos[0][0][0]), P = muestras(coords.map(pl.a), 1), pols = poligonos.map((p) => p.map((r) => r.map(pl.a)));
+    let n = 0;
+    for (let i = 0; i < P.length - 1; i++) {
+      const m = [(P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2];
+      if (pols.some((p) => dentro(m, p))) n += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
+    }
+    return n;
+  }
+  /* ¿Pasa la línea por dentro de los polígonos o a menos de `margen` m de su borde? */
+  function lineaCerca(coords, poligonos, margen) {
+    if (!poligonos.length) return false;
+    const pl = plano(...poligonos[0][0][0]), pols = poligonos.map((p) => p.map((r) => r.map(pl.a)));
+    for (const q of muestras(coords.map(pl.a), 5)) {
+      if (pols.some((p) => dentro(q, p))) return true;
+      for (const p of pols) for (const r of p) if (aPolilinea(q, r).d <= margen) return true;
+    }
+    return false;
+  }
+  /* Rumbo verdadero de la recta A→B medido en el centro de la linde (como lo usa calcular): las rectas de la pantalla
+     miden 5 km y medirlo en su medio, a kilómetros, torcería las filas unos centímetros cada cien metros. */
+  function rumboEnLinde(a, b, poligonos) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const q of poligonos) for (const v of q[0]) { x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); y0 = Math.min(y0, v[1]); y1 = Math.max(y1, v[1]); }
+    const pl = plano((x0 + x1) / 2, (y0 + y1) / 2), p = pl.a(a), q = pl.a(b);
+    return Math.round((((Math.atan2(q[0] - p[0], q[1] - p[1]) / RAD) + 360) % 360) * 1000) / 1000 % 360;
+  }
+  /* Árbol de arranque junto a un partidor: donde la recta AB sale de la franja del partidor (en el sentido A→B), más
+     el retranqueo de la zona. Así la malla empieza en el borde del camino y no donde caiga desde la linde.
+     La malla solo toma de ese punto su posición a lo largo de las filas: si la AB no llega a cruzar el camino (un
+     partidor corto a un lado de la recta), vale la paralela a la AB que pasa por el centro de la franja.
+     Si la recta cruza la franja varias veces, vale el cruce más cercano a `cerca` ([lon, lat], la fila de anclaje junto
+     a la linde; sin él, el punto medio de la recta).
+     -> [lon, lat] o null si ni la AB ni esa paralela cruzan la franja (camino paralelo a las filas). */
+  function arranqueEnPartidor(a, b, anillo, ret, cerca) {
+    const pl = plano(...a), B = pl.a(b), R = cerrar(anillo).map(pl.a);
+    let A = pl.a(a);
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    if (!L || R.length < 4) return null;
+    const u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+    const C = cerca ? pl.a(cerca) : null, medio = C ? (C[0] - A[0]) * u[0] + (C[1] - A[1]) * u[1] : L / 2;
+    // Un camino que corre a lo largo de las filas (o casi) no marca dónde empieza el árbol: la recta lo cortaría por
+    // sus extremos cortos. Solo vale si la franja ocupa más de través que a lo largo de las filas (cruce de ~27° o más).
+    const largoU = Math.max(...R.map((p) => p[0] * u[0] + p[1] * u[1])) - Math.min(...R.map((p) => p[0] * u[0] + p[1] * u[1]));
+    const largoN = Math.max(...R.map((p) => p[0] * u[1] - p[1] * u[0])) - Math.min(...R.map((p) => p[0] * u[1] - p[1] * u[0]));
+    if (largoU > 2 * largoN) return null;
+    const cortes = () => {
+      const ts = [];
+      for (let i = 0; i < R.length - 1; i++) {
+        const p = R[i], q = R[i + 1], r = [q[0] - p[0], q[1] - p[1]], den = u[0] * r[1] - u[1] * r[0];
+        if (Math.abs(den) < 1e-12) continue;
+        const w = [p[0] - A[0], p[1] - A[1]], t = (w[0] * r[1] - w[1] * r[0]) / den, s = (w[0] * u[1] - w[1] * u[0]) / den;
+        // seno del ángulo de cruce: el retranqueo se mide en perpendicular al borde, no a lo largo de la fila.
+        // [0, 1): si la recta pasa justo por un vértice, cuenta una vez y no descuadra las parejas entrada/salida.
+        if (s >= 0 && s < 1) ts.push([t, Math.abs(den) / Math.hypot(r[0], r[1])]);
+      }
+      return ts;
+    };
+    let ts = cortes();
+    if (ts.length < 2) {
+      const n = R.length - 1, c = R.slice(0, n).reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]);
+      const d = (c[0] - A[0]) * u[1] - (c[1] - A[1]) * u[0];  // distancia de través del centro de la franja a la AB
+      A = [A[0] + d * u[1], A[1] - d * u[0]];
+      ts = cortes();
+    }
+    if (ts.length < 2) return null;
+    ts.sort((x, y) => x[0] - y[0]);
+    // La franja más cercana a la fila de anclaje (con una recta de 5 km puede cruzar varias veces).
+    let mejor = null;
+    for (let k = 0; k + 1 < ts.length; k += 2) if (!mejor || Math.abs((ts[k][0] + ts[k + 1][0]) / 2 - medio) < Math.abs((mejor[0][0] + mejor[1][0]) / 2 - medio)) mejor = [ts[k], ts[k + 1]];
+    // 2 mm de más: un árbol justo en el borde de una zona podría contarse dentro.
+    const t = mejor[1][0] + Math.max(0, +ret || 0) / Math.max(mejor[1][1], 0.2) + 0.002;
+    return pl.de(A[0] + u[0] * t, A[1] + u[1] * t);
+  }
+  /* Punto de la recta AB más cercano al centro de la linde: ahí se ancla la fila (anclar en A, a kilómetros, desviaría
+     las filas unos centímetros por el redondeo del rumbo a 0,001°). -> [lon, lat] */
+  function filaCerca(a, b, poligonos) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const q of poligonos) for (const v of q[0]) { x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); y0 = Math.min(y0, v[1]); y1 = Math.max(y1, v[1]); }
+    const pl = plano((x0 + x1) / 2, (y0 + y1) / 2), A = pl.a(a), B = pl.a(b), L2 = (B[0] - A[0]) ** 2 + (B[1] - A[1]) ** 2;
+    if (!L2 || !isFinite(x0)) return a;
+    const t = (-A[0] * (B[0] - A[0]) - A[1] * (B[1] - A[1])) / L2;  // el centro de la linde es el origen del plano
+    return pl.de(A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1]));
+  }
+
+  return { leerSubsolado, filaCerca, emparejarLineas, franjaEntre, bandaDe, largoDentro, lineaCerca, rumboEnLinde, arranqueEnPartidor, tipoLinea,
+    calcular, contarDentro, unirDiccionario, leerCampo, agruparCampos, esArchivoCampo: (ruta, nombre) => ARCHIVOS_CAMPO.test(nombre) || ARCHIVOS_TRABAJO.test(nombre) || esDiseno(ruta), leerTrabajo, compararPlantado, leerTiff, gradientes, clasificarPendientes, leerShp, leerDbf, unzip, paquete, zip, nombreSeguro, plano, cerrar, dentro, areaFirmada, cp1252, rumboRad };
 })();
 if (typeof module !== 'undefined') module.exports = Nucleo;
 </script>
@@ -1372,9 +1630,9 @@ const escribir = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); r
 const boton = (texto, fn, clase) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = texto; if (clase) b.className = clase; b.onclick = fn; return b; };
 
 /* Los avisos de error se quedan hasta que se tocan (al sol se pierden en unos segundos); los demás se van solos. */
-function aviso(texto, mal) {
+function aviso(texto, mal, ms) {
   const t = $('toast'); t.textContent = texto + (mal ? '  ✕' : ''); t.className = mal ? 'mal' : ''; t.hidden = false;
-  clearTimeout(aviso.t); if (!mal) aviso.t = setTimeout(() => { t.hidden = true; }, 3500);
+  clearTimeout(aviso.t); if (!mal) aviso.t = setTimeout(() => { t.hidden = true; }, ms || 3500);
 }
 $('toast').onclick = () => { $('toast').hidden = true; };
 /* Error del sistema (USB, permisos, red) → frase en español. */
@@ -1575,6 +1833,13 @@ function actualizarLinde(encuadrar) {
   if (estado.poligonos) {
     L.polygon(estado.poligonos.map((p) => p.map((r) => r.map(ll))), { color: '#ffd60a', weight: 3, fill: false, interactive: false }).addTo(capaLinde);
     if (encuadrar) mapa.fitBounds(L.latLngBounds(estado.poligonos.flatMap((p) => p[0].map(ll))), { padding: [30, 30] });
+    // Subsolado aplicado sin linde: el rumbo exacto de su AB se mide en cuanto la hay.
+    const s = estado.subAncla;
+    if (s && s.rumboPend) {
+      $('rumbo').value = fmt(Nucleo.rumboEnLinde(s.a, s.b, estado.poligonos), 3).replace(/\./g, ''); s.rumboPend = false;
+      // sin linde al aplicar, la fila se ancló en A: ahora, en el punto de la AB junto a la linde
+      if (estado.ancla && estado.ancla.fila === s.fila && s.fila === s.a) { s.fila = Nucleo.filaCerca(s.a, s.b, estado.poligonos); estado.ancla = { fila: s.fila }; }
+    }
   }
   pintarPiezas(); recalcular();
 }
@@ -1814,7 +2079,7 @@ function pintarZonas() {
     L.polygon(z.anillo.map(ll), { color: '#d32f2f', weight: 2, fillColor: '#d32f2f', fillOpacity: 0.3, interactive: false }).addTo(capaZonas);
     const pl = Nucleo.plano(z.anillo[0][0], z.anillo[0][1]), m2 = Math.abs(Nucleo.areaFirmada(z.anillo.map(pl.a)));
     const f = document.createElement('div'); f.className = 'zona-item';
-    const t = document.createElement('div'); t.className = 't'; t.textContent = 'Zona ' + (k + 1) + ' · ' + fmt(m2, 0) + ' m²';
+    const t = document.createElement('div'); t.className = 't'; t.textContent = 'Zona ' + (k + 1) + (z.nombre ? ' · ' + z.nombre : '') + ' · ' + fmt(m2, 0) + ' m²';
     const lab = document.createElement('label'); lab.textContent = 'Retranqueo (m)';
     const inp = document.createElement('input'); inp.inputMode = 'decimal'; inp.value = String(z.retranqueo).replace('.', ',');
     inp.addEventListener('change', () => { const v = parseFloat(inp.value.replace(',', '.')); z.retranqueo = isFinite(v) && v >= 0 ? v : 0; pintarZonas(); recalcular(); });
@@ -1924,9 +2189,12 @@ for (const id of ['cliente', 'finca', 'campo']) $(id).addEventListener('input', 
 /* --------------------------------------------------------------- cálculo */
 function disenoActual() {
   return {
-    poligonos: estado.poligonos, piezas: estado.piezas, zonas: estado.zonas.map((z) => ({ anillo: z.anillo, retranqueo: z.retranqueo })),
+    poligonos: estado.poligonos, piezas: estado.piezas, zonas: estado.zonas.map((z) => ({ anillo: z.anillo, retranqueo: z.retranqueo, ...(z.nombre ? { nombre: z.nombre } : {}),
+      ...(z.sub ? { sub: true } : {}), ...(estado.subAncla && estado.subAncla.zona === z ? { partidor: true } : {}) })),
+    // AB del subsolado: con ella y la zona «partidor» se rehace el arranque al reabrir el campo.
+    ...(estado.subAncla ? { subAB: [estado.subAncla.a, estado.subAncla.b] } : {}),
     calle: num('calle'), paso: num('paso'), retranqueo: num('retranqueo'), rumbo: isFinite(num('rumbo')) ? rumbo3(num('rumbo')) : NaN, tresbolillo: $('chkTresbolillo').checked,
-    desplFilas: num('dFilas') || 0, desplPlantas: num('dPlantas') || 0, ancla: estado.ancla,
+    desplFilas: num('dFilas') || 0, desplPlantas: num('dPlantas') || 0, ancla: anclaActual(), referencias: estado.referencias || [],
     partidor: $('chkPartidor').checked ? { largo: num('largoLineo'), ancho: num('anchoPartidor') } : null,
   };
 }
@@ -1938,6 +2206,8 @@ function recalcular() {
     : 'Sin linde. Si eliges varios recintos se unen en un solo campo.';
   const caja = $('resultado');
   contar(); plantasLineo(); $('notaAncla').hidden = !estado.ancla; pintarPendientes(); pintarDesfase();
+  // Líneas de referencia del subsolado (agua, caminos, cabeceras): se ven y van al USB con su nombre.
+  for (const x of estado.referencias || []) L.polyline(x.coords.map(ll), { color: '#39a0ff', weight: 3, dashArray: '10 6', opacity: 0.9 }).bindTooltip(x.nombre, { sticky: true }).addTo(capaDiseno);
   clearTimeout(guardarBorrador.t); guardarBorrador.t = setTimeout(guardarBorrador, 1500);
   if (!estado.poligonos || !isFinite(num('rumbo'))) { caja.innerHTML = '<p class="nota">Falta ' + (!estado.poligonos ? 'la linde' : 'el rumbo') + '.</p>'; return; }
   let r;
@@ -2086,9 +2356,9 @@ async function puedoDescartar() {
   return false;
 }
 function marcarGuardado() { estado.huellaGuardada = huella(); }
-function nuevaGeneracion() { estado.gen = (estado.gen || 0) + 1; estado.pend = null; capaResalte.clearLayers(); }
+function nuevaGeneracion() { estado.gen = (estado.gen || 0) + 1; estado.pend = null; capaResalte.clearLayers(); estado.subAncla = null; estado.referencias = []; }
 function abrirCampo(c) {
-  ponerModo(null); nuevaGeneracion();
+  ponerModo(null); nuevaGeneracion(); cerrarSubsolado();
   estado.idEditando = c.id;
   $('cliente').value = c.cliente; $('finca').value = c.finca; $('campo').value = c.campo;
   const d = c.diseno;
@@ -2098,7 +2368,12 @@ function abrirCampo(c) {
   $('filaPlantas').hidden = !d.partidor;
   $('chkTresbolillo').checked = !!d.tresbolillo; $('notaTresbolillo').hidden = !d.tresbolillo;
   estado.ancla = d.ancla || null;
-  estado.zonas = (d.zonas || []).map((z, k) => ({ id: 'Z' + k, anillo: z.anillo, retranqueo: z.retranqueo }));
+  estado.referencias = d.referencias || [];
+  estado.zonas = (d.zonas || []).map((z, k) => ({ id: 'Z' + k, anillo: z.anillo, retranqueo: z.retranqueo, nombre: z.nombre, ...(z.sub ? { sub: true } : {}) }));
+  if (d.subAB && estado.ancla && estado.ancla.fila) {
+    const zp = (d.zonas || []).findIndex((z) => z.partidor);
+    estado.subAncla = { a: d.subAB[0], b: d.subAB[1], fila: estado.ancla.fila, zona: zp >= 0 ? estado.zonas[zp] : null };
+  }
   estado.areaConteo = null;
   // Campos guardados antes de las piezas: la linde era un solo anillo con sus huecos.
   estado.piezas = d.piezas && d.piezas.length ? d.piezas : [{ id: 'G' + c.id, origen: c.origen || 'Linde guardada', pol: [d.anillo, ...(d.huecos || [])].map(Nucleo.cerrar) }];
@@ -2130,6 +2405,7 @@ async function guardarCampo() {
 $('bGuardarCampo').onclick = () => guardarCampo();
 $('bNuevo').onclick = async () => {
   if (!(await puedoDescartar())) return;
+  cerrarSubsolado();
   estado.idEditando = null; estado.piezas = []; estado.zonas = []; estado.areaConteo = null; estado.ancla = null; $('camposLeidos').innerHTML = ''; $('campo').value = ''; $('rumbo').value = '';
   $('dFilas').value = '0'; $('dPlantas').value = '0'; estado.plantado = null; pintarPlantado();
   ponerModo(null); nuevaGeneracion(); pintarZonas(); actualizarLinde(); marcarGuardado();
@@ -2143,11 +2419,11 @@ function camposDeArchivos(archivos) {
     return { ...c, leer: (n) => idx.get(n.toLowerCase()) || null, conTrabajo: [...idx.keys()].some((k) => k === 'pointfeature.shp' || k.includes('/')) };
   });
 }
-async function leerCarpeta(dir, ruta, out, nivel) {
+async function leerCarpeta(dir, ruta, out, nivel, filtro) {
   if (nivel > 8) return;  // raíz / AgGPS / AgGPS (copias con la carpeta repetida) / Data / cliente / finca / campo / trabajo
   for await (const [nombre, h] of dir.entries()) {
-    if (h.kind === 'directory') await leerCarpeta(h, ruta + nombre + '/', out, nivel + 1);
-    else if (Nucleo.esArchivoCampo(ruta + nombre, nombre)) out.push({ ruta: ruta + nombre, datos: new Uint8Array(await (await h.getFile()).arrayBuffer()) });
+    if (h.kind === 'directory') await leerCarpeta(h, ruta + nombre + '/', out, nivel + 1, filtro);
+    else if ((filtro || Nucleo.esArchivoCampo)(ruta + nombre, nombre)) out.push({ ruta: ruta + nombre, datos: new Uint8Array(await (await h.getFile()).arrayBuffer()) });
   }
 }
 function mostrarCamposLeidos(lista) {
@@ -2238,7 +2514,7 @@ function pintarPlantado() {
 }
 $('bQuitarPlantado').onclick = () => { estado.plantado = null; pintarPlantado(); };
 function cargarCampo(c) {
-  nuevaGeneracion();
+  nuevaGeneracion(); cerrarSubsolado();
   // Lo que ha hecho la pantalla en el campo (plantas, marcas, recorrido, cobertura). Si no trae nada, todo sigue como antes.
   let trabajo = null;
   try { trabajo = Nucleo.leerTrabajo(c.archivos); } catch (err) { aviso('No se pudo leer lo plantado en «' + c.campo + '»: ' + mensajeError(err), true); }
@@ -2304,6 +2580,229 @@ $('fZip').onchange = async (e) => {
   if (!f) return;
   try { mostrarCamposLeidos(camposDeArchivos(await Nucleo.unzip(new Uint8Array(await f.arrayBuffer())))); } catch (err) { aviso('No se pudo leer el .zip: ' + err.message, true); }
 };
+
+/* ---------------------------------------------------- cargar el subsolado */
+/* Lo que exporta la pantalla tras subsolar: rectas AB, curvas (agua, cabeceras) y caminos, casi nunca con linde.
+   Se elige la recta que será la línea de plantación (las filas van en sus paralelas), la linde (la del campo, los
+   recintos que vengan en el USB o SIGPAC a mano) y qué se hace con cada agua o camino: zona sin plantar (tal cual o
+   con retranqueo hacia fuera), solo verla (va a la pantalla con su nombre) o nada. Si hay un partidor convertido en
+   zona, la malla arranca en su borde. Después todo se retoca como siempre (pasos 2 a 4) antes de guardar. */
+const capaSub = L.layerGroup().addTo(mapa);
+const COLOR_SUB = { plantacion: '#2ecc40', subsolado: '#ff851b', agua: '#39a0ff', partidor: '#d36bff', perimetro: '#c58b4c', recta: '#ffe14d', curva: '#ffe14d' };
+const TIPO_SUB = { plantacion: 'plantación', subsolado: 'subsolado', agua: 'agua', partidor: 'camino / partidor', perimetro: 'cabecera / perímetro', recta: 'recta', curva: 'curva' };
+const esDeSubsolado = (ruta, nombre) => /^(boundary|swaths|pointfeature|polygons)\.(shp|dbf)$/i.test(nombre);
+function anclaActual() {
+  const s = estado.subAncla;
+  if (!s || !estado.ancla || estado.ancla.fila !== s.fila) return estado.ancla;
+  const z = s.zona && estado.zonas.includes(s.zona) ? s.zona : null;  // si se borró la zona del partidor, sin arranque
+  const arbol = z ? Nucleo.arranqueEnPartidor(s.a, s.b, z.anillo, z.retranqueo, s.fila) : null;
+  return arbol ? { fila: s.fila, arbol } : { fila: s.fila };
+}
+$('bCargarSub').onclick = async () => {
+  if (!(await puedoDescartar())) return;
+  const r = window.showDirectoryPicker
+    ? await preguntar('¿Dónde está lo que exportó la pantalla?', [['usb', 'Carpeta del USB', 'principal'], ['zip', 'Un archivo .zip'], ['no', 'Cancelar']]) : 'zip';
+  if (r === 'zip') return $('fSubZip').click();
+  if (r !== 'usb') return;
+  let dir;
+  try { dir = await window.showDirectoryPicker({ id: 'usb-subsolado' }); } catch (err) { if (err.name !== 'AbortError') aviso('No se pudo abrir la carpeta: ' + mensajeError(err) + '. Si la tablet no deja elegir la raíz del USB, entra y elige la carpeta AgGPS.', true); return; }
+  try {
+    aviso('Leyendo lo que exportó la pantalla…');
+    const archivos = [];
+    await leerCarpeta(dir, dir.name + '/', archivos, 0, esDeSubsolado);
+    abrirSubsolado(Nucleo.leerSubsolado(archivos));
+  } catch (err) { aviso('No se pudo leer la carpeta: ' + mensajeError(err), true); }
+};
+$('fSubZip').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { abrirSubsolado(Nucleo.leerSubsolado(await Nucleo.unzip(new Uint8Array(await f.arrayBuffer())))); } catch (err) { aviso('No se pudo leer el .zip: ' + mensajeError(err), true); }
+};
+function cerrarSubsolado() { capaSub.clearLayers(); $('subsolado').hidden = true; $('subsolado').innerHTML = ''; estado.sub = null; }
+function abrirSubsolado(sub) {
+  $('camposLeidos').innerHTML = '';
+  if (!sub.campos.length) { cerrarSubsolado(); return aviso('No hay ningún campo con líneas de guiado (Swaths) en lo que has abierto. ¿Es la carpeta AgGPS de la pantalla?', true); }
+  estado.sub = { recintos: sub.recintos, campos: sub.campos };
+  if (sub.campos.length === 1) return elegirCampoSub(sub.campos[0]);
+  const caja = $('subsolado'); caja.hidden = false; caja.innerHTML = '';
+  const t = document.createElement('p'); t.className = 'nota'; t.textContent = 'La pantalla trae ' + sub.campos.length + ' campos. Toca el que tiene las líneas del subsolado:';
+  caja.appendChild(t);
+  const bs = document.createElement('div'); bs.className = 'botones';
+  for (const c of sub.campos) bs.appendChild(boton([c.cliente, c.finca, c.campo].filter(Boolean).join(' / ') + ' (' + c.lineas.length + (c.lineas.length === 1 ? ' línea' : ' líneas') + (c.linde ? '' : ', sin linde') + ')', () => elegirCampoSub(c)));
+  bs.appendChild(boton('Cerrar', cerrarSubsolado));
+  caja.appendChild(bs);
+  caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+function elegirCampoSub(c) {
+  const s = estado.sub;
+  s.campo = c;
+  // Rectas que pueden ser la línea de plantación; el resto (curvas, agua, caminos, cabeceras) son referencias.
+  s.rectas = c.lineas.filter((l) => l.recta && !['agua', 'partidor', 'perimetro'].includes(l.tipo));
+  const pref = (l) => (l.tipo === 'plantacion' ? 0 : l.tipo === 'subsolado' ? 2 : 3) + (l.importada ? 1 : 0);
+  s.ab = s.rectas.slice().sort((x, y) => pref(x) - pref(y) || x.n - y.n)[0] || null;
+  const pares = Nucleo.emparejarLineas(c.lineas), usadas = new Set();
+  s.items = [];
+  for (const [i, j, ancho] of pares) {
+    usadas.add(i); usadas.add(j);
+    s.items.push({ lineas: [c.lineas[i], c.lineas[j]], tipo: c.lineas[i].tipo, ancho, accion: 'zona', ret: 0 });
+  }
+  for (const l of c.lineas) if (!usadas.has(l.n) && !s.rectas.includes(l)) {
+    const zonaDeSerie = l.tipo === 'agua' || l.tipo === 'partidor';
+    s.items.push({ lineas: [l], tipo: l.tipo, ancho: null, anchoSolo: l.tipo === 'partidor' ? 6 : 4, accion: zonaDeSerie ? 'zona' : 'ver', ret: 0 });
+  }
+  s.desdePartidor = true; s.lindeManual = false;
+  elegirLindeSub();
+  pintarSubsolado(true);
+  $('subsolado').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+// Cambiar de recta AB vuelve a proponer la linde, salvo que el usuario ya la haya elegido a mano.
+function cambiarAbSub(l) { const s = estado.sub; s.ab = l; if (!s.lindeManual) elegirLindeSub(); pintarSubsolado(!s.lindeManual); }
+/* Linde de serie: la del campo si es de verdad (los campos de la pantalla traen a veces un rectángulo de un repaso), o
+   el recinto del USB por el que pasa más la recta elegida. */
+function elegirLindeSub() {
+  const s = estado.sub, c = s.campo;
+  s.lindes = [];
+  if (c.linde) s.lindes.push({ nombre: 'Linde del campo «' + c.campo + '»', poligonos: c.linde, ha: c.lindeHa, si: c.lindeHa >= 1 });
+  for (const r of s.recintos) s.lindes.push({ nombre: r.nombre, ref: r.ref, poligonos: r.poligonos, ha: r.ha, si: false });
+  if (!s.lindes.some((x) => x.si) && s.ab) {
+    let mejor = null, m = 20;
+    for (const x of s.lindes) { const d = Nucleo.largoDentro(s.ab.coords, x.poligonos); if (d > m) { m = d; mejor = x; } }
+    if (mejor) mejor.si = true;
+  }
+}
+const rendSub = L.canvas({ tolerance: 15 });  // líneas finas que se puedan tocar con el dedo
+function pintarSubsolado(encuadrar) {
+  const s = estado.sub, c = s.campo, caja = $('subsolado');
+  caja.hidden = false; caja.innerHTML = '';
+  capaSub.clearLayers();
+  const lindeSel = s.lindes.filter((x) => x.si).flatMap((x) => x.poligonos);
+  for (const x of s.lindes) for (const p of x.poligonos) L.polygon(p.map((r) => r.map(ll)), { color: x.si ? '#ffd60a' : '#ff5252', weight: x.si ? 3 : 2, dashArray: x.si ? null : '6 5', fill: false, interactive: false }).addTo(capaSub);
+  for (const l of c.lineas) {
+    const elegida = s.ab === l;
+    const ly = L.polyline(l.coords.map(ll), { renderer: rendSub, color: COLOR_SUB[l.tipo] || '#ffe14d', weight: elegida ? 7 : 3, opacity: 0.95, dashArray: l.recta || elegida ? null : '8 6' })
+      .bindTooltip(l.nombre + (elegida ? ' · línea de plantación' : ''), { sticky: true }).addTo(capaSub);
+    if (s.rectas.includes(l)) ly.on('click', () => { cambiarAbSub(l); aviso('Línea de plantación: «' + l.nombre + '».'); });
+  }
+  for (const o of c.obstaculos) L.circleMarker(ll(o.punto), { radius: 7, color: '#fff', weight: 2, fillColor: '#ff00d4', fillOpacity: 1 }).bindTooltip('Obstáculo: ' + o.nombre).addTo(capaSub);
+
+  const h = document.createElement('h3'); h.style.margin = '6px 0 0'; h.style.fontSize = '0.98rem';
+  h.textContent = 'Subsolado: ' + [c.cliente, c.finca, c.campo].filter(Boolean).join(' / ');
+  const p0 = document.createElement('p'); p0.className = 'nota';
+  p0.textContent = 'La pantalla guarda las rectas AB y saca las pasadas en paralelas. Elige la que será la línea de plantación (también tocándola en el mapa): las filas irán en sus paralelas, a la calle del paso 4.';
+  caja.append(h, p0);
+  if (!s.rectas.length) { const e = document.createElement('p'); e.className = 'nota'; e.style.color = 'var(--bad)'; e.textContent = 'Este campo no trae ninguna recta AB: no se puede sacar el rumbo.'; caja.appendChild(e); }
+  for (const l of s.rectas) {
+    const lab = document.createElement('label'); lab.className = 'check';
+    const r = document.createElement('input'); r.type = 'radio'; r.name = 'abSub'; r.checked = s.ab === l;
+    r.onchange = () => cambiarAbSub(l);
+    const pl = Nucleo.plano(...l.coords[0]), a = pl.a(l.coords[0]), b = pl.a(l.coords[1]);
+    lab.append(r, document.createTextNode(l.nombre + ' · ' + fmt(rumbo3(Nucleo.rumboRad(l.coords[0], l.coords[1]) * 180 / Math.PI), 2) + '° · ' + fmt(Math.hypot(b[0] - a[0], b[1] - a[1]), 0) + ' m' + (l.ancho ? ' · pasadas a ' + fmt(l.ancho, 2) + ' m' : '') + (l.importada ? ' · copia' : '')));
+    caja.appendChild(lab);
+  }
+
+  const h2 = document.createElement('p'); h2.innerHTML = '<b>Linde</b>'; h2.style.margin = '8px 0 0';
+  caja.appendChild(h2);
+  if (!s.lindes.length) { const e = document.createElement('p'); e.className = 'nota'; e.textContent = 'El USB no trae linde: la pones en el paso 2 (recintos SIGPAC, Catastro o dibujándola).'; caja.appendChild(e); }
+  for (const x of s.lindes) {
+    const lab = document.createElement('label'); lab.className = 'check';
+    const ch = document.createElement('input'); ch.type = 'checkbox'; ch.checked = x.si;
+    ch.onchange = () => { x.si = ch.checked; s.lindeManual = true; pintarSubsolado(true); };
+    lab.append(ch, document.createTextNode(x.nombre + (x.ref ? ' · ' + x.ref : '') + ' · ' + fmt(x.ha, 2) + ' ha' + (x.ha < 1 ? ' (muy pequeña: ¿es un repaso?)' : '')));
+    caja.appendChild(lab);
+  }
+
+  const cerca = (it) => !lindeSel.length || it.lineas.some((l) => Nucleo.lineaCerca(l.coords, lindeSel, 30));
+  const items = s.items.filter(cerca);
+  if (items.length) {
+    const h3 = document.createElement('p'); h3.innerHTML = '<b>Agua, caminos y otras líneas</b>'; h3.style.margin = '8px 0 0';
+    const n3 = document.createElement('p'); n3.className = 'nota';
+    n3.textContent = '¿Zona sin plantar? «Retranqueo hacia fuera» 0 = tal cual está. Las que se dejan («zona» o «solo verla») van también a la pantalla con su nombre. Dos líneas juntas a distancia fija (los dos bordes de un cauce o de un camino) se toman como una franja.';
+    caja.append(h3, n3);
+  }
+  for (const it of items) {
+    const f = document.createElement('div'); f.className = 'zona-item';
+    const t = document.createElement('div'); t.className = 't';
+    t.textContent = it.lineas.map((l) => l.nombre).join(' + ') + ' · ' + TIPO_SUB[it.tipo] + (it.ancho ? ' · franja de ' + fmt(it.ancho, 1) + ' m' : '');
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Qué hacer con esta línea');
+    for (const [v, txt] of [['zona', 'Zona sin plantar'], ['ver', 'Solo verla'], ['nada', 'No usar']]) { const o = document.createElement('option'); o.value = v; o.textContent = txt; o.selected = it.accion === v; sel.appendChild(o); }
+    sel.onchange = () => { it.accion = sel.value; pintarSubsolado(); };
+    const fila = document.createElement('div'); fila.className = 'fila'; fila.append(sel);
+    if (it.accion === 'zona') {
+      const campo = (texto, valor, alCambiar) => {
+        const lab = document.createElement('label'); lab.textContent = texto;
+        const inp = document.createElement('input'); inp.inputMode = 'decimal'; inp.value = String(valor).replace('.', ',');
+        // la casilla enseña siempre el valor que se va a usar (un negativo o vacío se corrige ahí mismo)
+        inp.onchange = () => { const v = parseFloat(inp.value.replace(',', '.')); inp.value = String(alCambiar(isFinite(v) && v >= 0 ? v : 0)).replace('.', ','); };
+        lab.appendChild(inp); return lab;
+      };
+      fila.appendChild(campo('Retranqueo hacia fuera (m)', it.ret, (v) => (it.ret = v)));
+      if (!it.ancho) fila.appendChild(campo('Ancho (m)', it.anchoSolo, (v) => (it.anchoSolo = Math.max(0.5, v))));
+    }
+    f.append(t, fila);
+    caja.appendChild(f);
+  }
+  const partidores = items.filter((it) => it.tipo === 'partidor' && it.accion === 'zona');
+  if (partidores.length) {
+    const lab = document.createElement('label'); lab.className = 'check';
+    const ch = document.createElement('input'); ch.type = 'checkbox'; ch.checked = s.desdePartidor;
+    ch.onchange = () => { s.desdePartidor = ch.checked; };
+    lab.append(ch, document.createTextNode('La malla arranca en el partidor (primer árbol al salir del camino, más su retranqueo)'));
+    caja.appendChild(lab);
+  }
+  if (c.obstaculos.length) { const o = document.createElement('p'); o.className = 'nota'; o.textContent = 'Obstáculos marcados en la pantalla (en rosa): ' + c.obstaculos.map((x) => x.nombre).join(', ') + '. Si no se puede plantar ahí, dibuja una zona en el paso 3.'; caja.appendChild(o); }
+  const bs = document.createElement('div'); bs.className = 'botones';
+  const ok = boton('Aplicar al diseño', aplicarSubsolado, 'principal'); ok.disabled = !s.ab;
+  bs.append(ok, boton('Cerrar', cerrarSubsolado));
+  caja.appendChild(bs);
+  const caja2 = lindeSel.length ? L.latLngBounds(lindeSel.flatMap((p) => p[0].map(ll))) : L.latLngBounds(c.lineas.filter((l) => !l.recta).flatMap((l) => l.coords.map(ll)));
+  if (encuadrar && caja2.isValid()) mapa.fitBounds(caja2, { padding: [30, 30] });
+}
+function aplicarSubsolado() {
+  const s = estado.sub, c = s.campo, l = s.ab;
+  if (!l) return aviso('Elige la recta de plantación.', true);
+  const lindes = s.lindes.filter((x) => x.si);
+  const A = l.coords[0], B = l.coords[l.coords.length - 1];
+  // ¿Se vuelve a aplicar sobre el diseño de esta misma AB? Entonces las zonas dibujadas a mano se quedan.
+  const antes = estado.subAncla, mismo = !!antes && antes.a[0] === A[0] && antes.a[1] === A[1] && antes.b[0] === B[0] && antes.b[1] === B[1];
+  nuevaGeneracion(); ponerModo(null);
+  estado.idEditando = null; estado.areaConteo = null; estado.plantado = null; pintarPlantado();
+  // Sin linde elegida no se reaprovecha la del campo que hubiera abierto: se pone en el paso 2.
+  estado.piezas = lindes.flatMap((x, i) => x.poligonos.map((pol, k) => ({ id: 'U' + Date.now() + '-' + i + '-' + k, origen: 'USB: ' + x.nombre + (x.poligonos.length > 1 ? ' (' + (k + 1) + ')' : ''), pol })));
+  // Las zonas que puso antes el subsolado se cambian por las de ahora; las dibujadas a mano se quedan si es el mismo diseño.
+  estado.zonas = mismo ? estado.zonas.filter((z) => !z.sub) : [];
+  const lindeSel = lindes.flatMap((x) => x.poligonos);
+  const items = s.items.filter((it) => !lindeSel.length || it.lineas.some((q) => Nucleo.lineaCerca(q.coords, lindeSel, 30)));
+  let zonaPartidor = null;
+  // Fila de anclaje: el punto de la AB más cercano a la linde (las rectas de la pantalla miden 5 km y anclar en su
+  // extremo, a kilómetros, desviaría las filas unos centímetros por el redondeo del rumbo).
+  const F = lindeSel.length ? Nucleo.filaCerca(A, B, lindeSel) : A;
+  for (const it of items) {
+    if (it.accion === 'zona') {
+      const anillo = it.lineas.length === 2 ? Nucleo.franjaEntre(it.lineas[0].coords, it.lineas[1].coords) : Nucleo.bandaDe(it.lineas[0].coords, it.anchoSolo);
+      const z = { id: 'Z' + Date.now() + '-' + estado.zonas.length, anillo, retranqueo: it.ret, nombre: it.lineas.map((q) => q.nombre).join(' + '), sub: true };
+      estado.zonas.push(z);
+      if (it.tipo === 'partidor' && s.desdePartidor && !zonaPartidor && Nucleo.arranqueEnPartidor(A, B, anillo, it.ret, F)) zonaPartidor = z;
+    }
+    if (it.accion !== 'nada') for (const q of it.lineas) estado.referencias.push({ nombre: q.nombre, coords: q.coords });
+  }
+  if (!$('cliente').value.trim() && c.cliente) $('cliente').value = c.cliente;
+  if (!$('finca').value.trim() && c.finca) $('finca').value = c.finca;
+  $('campo').value = lindes.length === 1 && !/^Linde del campo/.test(lindes[0].nombre) ? lindes[0].nombre : c.campo;
+  if (l.ancho) $('calle').value = String(l.ancho).replace('.', ',');
+  $('chkPartidor').checked = false; $('filaPartidor').hidden = $('notaPartidor').hidden = $('filaPlantas').hidden = true;
+  $('chkTresbolillo').checked = false; $('notaTresbolillo').hidden = true;
+  $('dFilas').value = '0'; $('dPlantas').value = '0';
+  estado.ancla = { fila: F };
+  // rumboPend: el rumbo exacto se mide sobre la linde (actualizarLinde lo pone en cuanto la hay); mientras, el de la AB.
+  estado.subAncla = { a: A, b: B, fila: F, zona: zonaPartidor, rumboPend: true };
+  $('rumbo').value = fmt(rumbo3(Nucleo.rumboRad(A, B) * 180 / Math.PI), 3).replace(/\./g, '');
+  pintarZonas(); actualizarLinde(true);
+  capaSub.clearLayers(); $('subsolado').hidden = true;
+  const falta = [];
+  if (!estado.poligonos) falta.push('pon la linde en el paso 2');
+  falta.push('comprueba la distancia entre árboles (el subsolado no la trae: ahora ' + $('paso').value + ' m)');
+  aviso('Subsolado cargado: filas paralelas a «' + l.nombre + '»' + (zonaPartidor ? ', arrancando en «' + zonaPartidor.nombre + '»' : '') + '. Ahora ' + falta.join(' y ') + '. Puedes editar recintos y zonas antes de guardar.', !estado.poligonos, 10000);
+}
 
 /* ------------------------------------------------- copia de la lista */
 $('bCopiaLista').onclick = () => {
