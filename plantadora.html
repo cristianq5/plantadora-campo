@@ -94,9 +94,10 @@ details ol { margin: 6px 0 0; padding-left: 1.2em; display: flex; flex-direction
 .zona-item .t { font-weight: 600; font-size: 0.92rem; grid-column: 1 / -1; }
 #subsolado .zona-item .fila { align-items: end; }
 #subsolado .zona-item .fila > select { grid-column: 1 / -1; }
-.boton-gps { width: 44px; height: 44px; font-size: 24px; line-height: 1; padding: 0; border-radius: 6px; border: 2px solid rgba(0,0,0,0.25);
+.boton-gps, .boton-ubicar { width: 44px; height: 44px; font-size: 24px; line-height: 1; padding: 0; border-radius: 6px; border: 2px solid rgba(0,0,0,0.25);
   background: #fff; color: #1565c0; cursor: pointer; }
 .boton-gps.activo { background: #1565c0; color: #fff; }
+.boton-ubicar { width: auto; padding: 0 10px; font-size: 0.95rem; font-weight: 600; }
 .leaflet-control-layers-expanded { font-size: 0.95rem; line-height: 1.9; }
 .leaflet-touch .leaflet-control-layers-toggle { width: 44px; height: 44px; }
 .vertice { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid #d32f2f; box-sizing: border-box; }
@@ -1606,8 +1607,24 @@ const Nucleo = (function () {
     const t = (-A[0] * (B[0] - A[0]) - A[1] * (B[1] - A[1])) / L2;  // el centro de la linde es el origen del plano
     return pl.de(A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1]));
   }
+  /* Metros de p [lon, lat] a un campo { poligonos, lineas }: 0 si cae dentro de su linde; si no, al borde (o a la
+     línea) más cercano. Para ir al campo más cercano a la tablet al leer un USB con varios. */
+  function distanciaCampo(p, v) {
+    const pols = v.poligonos || [];
+    if (pols.some((pol) => dentro(p, pol.map(cerrar)))) return 0;
+    const pl = plano(p[0], p[1]);  // p es el origen del plano
+    let m = Infinity;
+    for (const l of [...pols.flatMap((pol) => pol.map(cerrar)), ...(v.lineas || [])]) {
+      for (let i = 0; i < l.length; i++) {
+        const a = pl.a(l[i]), b = pl.a(l[Math.min(i + 1, l.length - 1)]), dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+        const t = L2 ? Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / L2)) : 0;
+        m = Math.min(m, Math.hypot(a[0] + t * dx, a[1] + t * dy));
+      }
+    }
+    return m;
+  }
 
-  return { leerSubsolado, filaCerca, emparejarLineas, franjaEntre, bandaDe, largoDentro, lineaCerca, rumboEnLinde, arranqueEnPartidor, tipoLinea,
+  return { leerSubsolado, filaCerca, distanciaCampo, emparejarLineas, franjaEntre, bandaDe, largoDentro, lineaCerca, rumboEnLinde, arranqueEnPartidor, tipoLinea,
     calcular, contarDentro, unirDiccionario, leerCampo, agruparCampos, esArchivoCampo: (ruta, nombre) => ARCHIVOS_CAMPO.test(nombre) || ARCHIVOS_TRABAJO.test(nombre) || esDiseno(ruta), leerTrabajo, compararPlantado, leerTiff, gradientes, clasificarPendientes, leerShp, leerDbf, unzip, paquete, zip, nombreSeguro, plano, cerrar, dentro, areaFirmada, cp1252, rumboRad };
 })();
 if (typeof module !== 'undefined') module.exports = Nucleo;
@@ -1708,6 +1725,16 @@ const ControlGps = L.Control.extend({
   },
 });
 new ControlGps().addTo(mapa);
+const ControlUbicar = L.Control.extend({
+  options: { position: 'topleft' },
+  onAdd() {
+    const b = L.DomUtil.create('button', 'boton-ubicar');
+    b.type = 'button'; b.title = 'Llevar el mapa a la parcela'; b.textContent = 'Ubicar parcela';
+    L.DomEvent.disableClickPropagation(b); L.DomEvent.on(b, 'click', ubicarParcela);
+    return b;
+  },
+});
+new ControlUbicar().addTo(mapa);
 function alternarGps() {
   const b = document.querySelector('.boton-gps');
   if (vigia !== null) { navigator.geolocation.clearWatch(vigia); vigia = null; capaGps.clearLayers(); b.classList.remove('activo'); estado.gps = null; pintarDesfase(); if (estado.pantalla) { estado.pantalla.release().catch(() => {}); estado.pantalla = null; } return; }
@@ -2427,12 +2454,67 @@ async function leerCarpeta(dir, ruta, out, nivel, filtro) {
   }
 }
 function mostrarCamposLeidos(lista) {
-  const caja = $('camposLeidos'); caja.innerHTML = '';
+  const caja = $('camposLeidos'); caja.innerHTML = ''; quitarVista();
   if (!lista.length) return aviso('No hay ningún campo (falta Boundary.shp y no hay nada plantado).', true);
   if (lista.length === 1) return puedoDescartar().then((ok) => ok && cargarCampo(lista[0]));
-  const t = document.createElement('p'); t.className = 'nota'; t.style.width = '100%'; t.textContent = 'Hay ' + lista.length + ' campos. Toca el que quieras abrir:';
-  caja.appendChild(t);
-  for (const c of lista) caja.appendChild(boton([c.cliente, c.finca, c.campo].filter(Boolean).join(' / ') + (c.conTrabajo ? ' (con lo plantado)' : ''), async () => { if (await puedoDescartar()) cargarCampo(c); }));
+  const vistas = lista.map((c) => {
+    let poligonos = null;
+    try { if (c.leer('Boundary.shp')) poligonos = Nucleo.leerCampo(c.leer).poligonos; } catch (e) { /* sin linde legible: no se dibuja */ }
+    return { c, nombre: c.campo, poligonos, lineas: [] };
+  });
+  const pintar = () => {
+    caja.innerHTML = '';
+    const t = document.createElement('p'); t.className = 'nota'; t.style.width = '100%';
+    t.textContent = 'Hay ' + lista.length + ' campos' + (vistas.some((v) => v.dist != null) ? ', del más cercano al más lejano' : '') + '. Toca el que quieras abrir:';
+    caja.appendChild(t);
+    for (const v of ordenarPorDistancia(vistas)) caja.appendChild(boton([v.c.cliente, v.c.finca, v.c.campo].filter(Boolean).join(' / ') + (v.c.conTrabajo ? ' (con lo plantado)' : '') + textoDistancia(v), async () => { if (await puedoDescartar()) cargarCampo(v.c); }));
+  };
+  pintar(); verCampos(vistas, pintar);
+}
+
+/* ------------------------------------------- los campos leídos, en el mapa */
+/* Al leer un USB o un .zip con varios campos se dibujan todos, el mapa va al más cercano a la tablet (sin posición,
+   a todos) y la lista se ordena por distancia. Se quita al abrir uno o al cerrar la lista. */
+const capaVista = L.layerGroup().addTo(mapa);
+function quitarVista() { capaVista.clearLayers(); estado.vista = null; }
+const puntosVista = (v) => (v.poligonos ? v.poligonos.flatMap((p) => p[0]) : v.lineas.flat());
+const ordenarPorDistancia = (vs) => vs.slice().sort((a, b) => (a.dist == null || b.dist == null ? 0 : a.dist - b.dist));
+const lejos = (d) => (d < 1000 ? fmt(d, 0) + ' m' : fmt(d / 1000, 1) + ' km');
+const textoDistancia = (v) => (v.dist == null || !isFinite(v.dist) ? '' : v.dist === 0 ? ' · estás dentro' : ' · a ' + lejos(v.dist));
+function encuadrarPuntos(pts) { if (pts.length) mapa.fitBounds(L.latLngBounds(pts.map(ll)), { padding: [30, 30], maxZoom: 19 }); }
+function verCampos(vistas, alOrdenar) {
+  const con = vistas.filter((v) => puntosVista(v).length);
+  if (!con.length) return;
+  const vista = estado.vista = { lista: con, cerca: null };
+  const st = { color: '#ff9f1c', weight: 2, dashArray: '6 5', fill: false, interactive: false };
+  for (const v of con) {
+    const capas = v.poligonos ? v.poligonos.map((p) => L.polygon(p.map((r) => r.map(ll)), st)) : v.lineas.map((l) => L.polyline(l.map(ll), st));
+    capas.forEach((x, i) => { if (!i) x.bindTooltip(v.nombre, { permanent: true, direction: 'center' }); x.addTo(capaVista); });
+  }
+  encuadrarPuntos(con.flatMap(puntosVista));
+  posicionActual().then((p) => {
+    if (estado.vista !== vista) return;  // ya se abrió un campo o se cerró la lista
+    for (const v of con) v.dist = Nucleo.distanciaCampo(p, v);
+    vista.cerca = con.reduce((a, b) => (b.dist < a.dist ? b : a));
+    if (vigia === null) L.circleMarker(ll(p), { radius: 7, color: '#fff', fillColor: '#1565c0', fillOpacity: 1, weight: 2, interactive: false }).addTo(capaVista);
+    encuadrarPuntos(puntosVista(vista.cerca));
+    aviso('El campo más cercano es «' + vista.cerca.nombre + '»' + (vista.cerca.dist ? ', a ' + lejos(vista.cerca.dist) : ': estás dentro') + '.');
+    alOrdenar();
+  }).catch(() => { if (estado.vista === vista) aviso('Sin la posición de la tablet: se ven todos los campos.'); });
+}
+/* «Ubicar parcela»: lleva el mapa a lo que haya abierto: los campos leídos, el subsolado que se está eligiendo,
+   la linde del diseño o lo plantado. */
+function ubicarParcela() {
+  const s = estado.sub;
+  const v = estado.vista;
+  if (v) return encuadrarPuntos(v.cerca ? puntosVista(v.cerca) : v.lista.flatMap(puntosVista));
+  if (s && s.campo && !$('subsolado').hidden) {
+    const sel = s.lindes.filter((x) => x.si).flatMap((x) => x.poligonos), curvas = s.campo.lineas.filter((l) => !l.recta);
+    return encuadrarPuntos(sel.length ? sel.flatMap((p) => p[0]) : (curvas.length ? curvas : s.campo.lineas).flatMap((l) => l.coords));
+  }
+  if (estado.poligonos) return encuadrarPuntos(estado.poligonos.flatMap((p) => p[0]));
+  if (estado.plantado) return encuadrarPlantado();
+  aviso('No hay ninguna parcela abierta: carga un campo o pon la linde en el paso 2.', true);
 }
 
 /* ------------------------------------------- lo plantado por la pantalla */
@@ -2618,22 +2700,37 @@ $('fSubZip').onchange = async (e) => {
   if (!f) return;
   try { abrirSubsolado(Nucleo.leerSubsolado(await Nucleo.unzip(new Uint8Array(await f.arrayBuffer())))); } catch (err) { aviso('No se pudo leer el .zip: ' + mensajeError(err), true); }
 };
-function cerrarSubsolado() { capaSub.clearLayers(); $('subsolado').hidden = true; $('subsolado').innerHTML = ''; estado.sub = null; }
+function cerrarSubsolado() { capaSub.clearLayers(); quitarVista(); $('subsolado').hidden = true; $('subsolado').innerHTML = ''; estado.sub = null; }
 function abrirSubsolado(sub) {
-  $('camposLeidos').innerHTML = '';
+  $('camposLeidos').innerHTML = ''; quitarVista();
   if (!sub.campos.length) { cerrarSubsolado(); return aviso('No hay ningún campo con líneas de guiado (Swaths) en lo que has abierto. ¿Es la carpeta AgGPS de la pantalla?', true); }
   estado.sub = { recintos: sub.recintos, campos: sub.campos };
   if (sub.campos.length === 1) return elegirCampoSub(sub.campos[0]);
-  const caja = $('subsolado'); caja.hidden = false; caja.innerHTML = '';
-  const t = document.createElement('p'); t.className = 'nota'; t.textContent = 'La pantalla trae ' + sub.campos.length + ' campos. Toca el que tiene las líneas del subsolado:';
-  caja.appendChild(t);
-  const bs = document.createElement('div'); bs.className = 'botones';
-  for (const c of sub.campos) bs.appendChild(boton([c.cliente, c.finca, c.campo].filter(Boolean).join(' / ') + ' (' + c.lineas.length + (c.lineas.length === 1 ? ' línea' : ' líneas') + (c.linde ? '' : ', sin linde') + ')', () => elegirCampoSub(c)));
-  bs.appendChild(boton('Cerrar', cerrarSubsolado));
-  caja.appendChild(bs);
+  const caja = $('subsolado'); caja.hidden = false;
+  // Dónde está cada campo: su linde si es de verdad; si no, el recinto del USB por el que más pasan sus rectas; si no,
+  // sus curvas (las rectas AB miden kilómetros y no dicen dónde está el campo).
+  const vistas = sub.campos.map((c) => {
+    if (c.linde && c.lindeHa >= 1) return { c, nombre: c.campo, poligonos: c.linde, lineas: [] };
+    const rectas = c.lineas.filter((l) => l.recta), curvas = c.lineas.filter((l) => !l.recta);
+    let mejor = null, m = 20;
+    for (const r of sub.recintos) { const d = rectas.reduce((t, l) => t + Nucleo.largoDentro(l.coords, r.poligonos), 0); if (d > m) { m = d; mejor = r; } }
+    return mejor ? { c, nombre: c.campo, poligonos: mejor.poligonos, lineas: [] } : { c, nombre: c.campo, poligonos: null, lineas: (curvas.length ? curvas : c.lineas).map((l) => l.coords) };
+  });
+  const pintar = () => {
+    caja.innerHTML = '';
+    const t = document.createElement('p'); t.className = 'nota';
+    t.textContent = 'La pantalla trae ' + sub.campos.length + ' campos' + (vistas.some((v) => v.dist != null) ? ', del más cercano al más lejano' : '') + '. Toca el que tiene las líneas del subsolado:';
+    caja.appendChild(t);
+    const bs = document.createElement('div'); bs.className = 'botones';
+    for (const v of ordenarPorDistancia(vistas)) { const c = v.c; bs.appendChild(boton([c.cliente, c.finca, c.campo].filter(Boolean).join(' / ') + ' (' + c.lineas.length + (c.lineas.length === 1 ? ' línea' : ' líneas') + (c.linde ? '' : ', sin linde') + ')' + textoDistancia(v), () => elegirCampoSub(c))); }
+    bs.appendChild(boton('Cerrar', cerrarSubsolado));
+    caja.appendChild(bs);
+  };
+  pintar(); verCampos(vistas, pintar);
   caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 function elegirCampoSub(c) {
+  quitarVista();
   const s = estado.sub;
   s.campo = c;
   // Rectas que pueden ser la línea de plantación; el resto (curvas, agua, caminos, cabeceras) son referencias.
