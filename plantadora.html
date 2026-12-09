@@ -139,6 +139,16 @@ details ol { margin: 6px 0 0; padding-left: 1.2em; display: flex; flex-direction
 .caja-buscar { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
 .pieza { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 0.88rem; padding: 4px 0; border-bottom: 1px dashed var(--line); }
 .pieza span { overflow-wrap: anywhere; }
+/* Mejora 18: recinto con diseño propio (en la lista y en el paso 4) y aviso de que se edita SOLO un recinto. */
+.pieza.propio > span { border-left: 4px solid #c2185b; padding-left: 6px; }
+.pieza.activa { background: var(--soft); }
+.marca-propio { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #c2185b; color: #fff; font-size: 0.75rem; font-weight: 600; }
+#selRecinto { align-items: center; }
+#avisoRecinto[hidden], #filaServicio[hidden] { display: none; }
+#avisoRecinto { border: 2px solid #c2185b; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+#avisoRecinto .titulo { font-size: 1.05rem; font-weight: 700; color: #c2185b; overflow-wrap: anywhere; }
+.rotulo-recinto { background: #fff; color: #000; border: 2px solid #00b8d4; font-weight: 700; font-size: 0.8rem; padding: 0 4px; }
+.rotulo-recinto.propio { border-color: #c2185b; color: #c2185b; }
 .pieza button, .zona-item button { min-height: 44px; padding: 4px 12px; font-size: 0.9rem; }
 .zona-item { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: end; padding: 8px; border: 1px solid var(--line); border-radius: 6px; margin-top: 6px; }
 .zona-item .t { font-weight: 600; font-size: 0.92rem; grid-column: 1 / -1; }
@@ -330,6 +340,17 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
 
   <section>
     <h2><span class="n">4</span>Marco y rumbo</h2>
+    <div id="selRecinto" class="botones" hidden></div>
+    <div id="avisoRecinto" hidden>
+      <span class="titulo" id="tituloRecinto"></span>
+      <label>Nombre corto del recinto (va en su carpeta del USB)<input id="nombreRecinto" maxlength="20" autocomplete="off" placeholder="R1"></label>
+      <div class="botones">
+        <button id="bRecintoCampo" type="button" class="principal">Volver al de todo el campo</button>
+        <button id="bRecintoTodos" type="button">Copiar a todos</button>
+        <button id="bRecintoHeredar" type="button">Quitar su diseño propio</button>
+      </div>
+    </div>
+    <p class="nota" id="notaRecintos" hidden>Cada recinto puede llevar su diseño: toca su botón de arriba, su nombre en la lista del paso 2 o el recinto en el mapa. Los que van con el mismo diseño se plantan juntos, como un solo campo. Entre dos recintos con diseño distinto, el retranqueo se aplica a los lados de fuera; en el lado que comparten queda media calle de cada uno (sus dos mallas, a media calle + media calle). Al USB va un campo por cada diseño: «Campo - R1», «Campo - R2»…</p>
     <div class="fila">
       <label>Calle (m)<input id="calle" inputmode="decimal" value="4"></label>
       <label>Entre árboles (m)<input id="paso" inputmode="decimal" value="1,5"></label>
@@ -344,6 +365,12 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
       <p class="nota">Las filas siguen su rumbo y las transversales van paralelas al lado de la linde que toques (la cabecera) en vez de a 90°: cada calle adelanta sus árboles lo que haga falta. La calle y la distancia entre árboles no cambian. La cabecera tiene que formar 30° o más con las filas. Con partidores, el pasillo va paralelo a la cabecera y su ancho se mide perpendicular al pasillo.</p>
       <p class="nota" id="estadoEscuadra"></p>
       <div class="botones"><button id="bEscuadraLado" type="button">Tocar la cabecera</button></div>
+    </div>
+    <label class="check"><input id="chkCurva" type="checkbox">Filas en curva (paralelas a una curva guía)</label>
+    <div id="filaCurva" hidden>
+      <p class="nota">Dibuja en el mapa la curva guía (una vaguada, una curva de nivel, el borde de un bancal): las filas son sus paralelas cada calle y los árboles van sobre sus perpendiculares, cada «entre árboles» medido sobre la guía. Por fuera de la curva los árboles quedan más separados y por dentro más juntos (se avisa si se apartan más de un 10 %). Va en marco real, sin tresbolillo, falsa escuadra ni partidores, y el rumbo no se usa. A la pantalla va la curva como línea de plantación.</p>
+      <p class="nota" id="estadoCurva"></p>
+      <div class="botones"><button id="bCurva" type="button">Dibujar la curva guía</button><button id="bBorrarCurva" type="button">Borrar la curva</button></div>
     </div>
     <label>Rumbo verdadero de las filas (grados desde el norte geográfico)<input id="rumbo" inputmode="decimal" placeholder="por ejemplo 27,5"></label>
     <div class="botones">
@@ -368,6 +395,12 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
       <button id="bMenosPlanta" type="button">−1 planta</button>
       <button id="bMasPlanta" type="button">+1 planta</button>
     </div>
+    <label class="check"><input id="chkServicio" type="checkbox">Con calle de servicio (cada cierto número de filas)</label>
+    <div class="fila" id="filaServicio" hidden>
+      <label>Filas plantadas entre dos<input id="servCada" inputmode="numeric" value="10"></label>
+      <label>Filas sin plantar<input id="servSaltar" inputmode="numeric" value="1"></label>
+    </div>
+    <p class="nota" id="notaServicio" hidden>Contando desde la primera fila, tras cada tanda de filas plantadas se dejan sin plantar las que digas. La calle de servicio mide (filas sin plantar + 1) × calle, de fila a fila: así la pantalla sigue guiando con la misma línea AB y el tractorista salta esas pasadas. Las transversales la cruzan.</p>
   </section>
 
   <section>
@@ -458,7 +491,7 @@ const Nucleo = (function () {
   'use strict';
   /* Versión de la app: la misma aquí y en sw.js (prueba_rend.mjs falla si difieren). Se ve en el pie y va en el
      .json del diseño que se escribe en el USB. Cambiarla en los dos sitios en cada publicación. */
-  const VERSION = '2026.12.08';
+  const VERSION = '2026.12.09';
   const RAD = Math.PI / 180;
   const A_GRS80 = 6378137, F_GRS80 = 1 / 298.257222101, E2 = F_GRS80 * (2 - F_GRS80);
 
@@ -639,16 +672,17 @@ const Nucleo = (function () {
     return false;
   }
   /* Superficie por barrido: linde (y, si se pide, menos retranqueo, zonas con el suyo y franjas de partidor). */
-  function areaNeta(tramos, idxR, ret, Z, franjas, vmin, vmax, kc) {
+  function areaNeta(tramos, idxR, ret, Z, franjas, vmin, vmax, kc, bandasV) {
     const h = Math.max(0.1, (vmax - vmin) / 3000);
     let s = 0;
     for (let v = vmin + h / 2; v < vmax; v += h) {
+      if (bandasV && bandasV.some(([a, b]) => v >= a && v < b)) continue;  // franjas de las calles de servicio
       const q = kc ? franjas.map(([a, b]) => [a + kc * v, b + kc * v]) : [...franjas];  // en falsa escuadra, el pasillo va cizallado
       if (ret > 0) for (const [a, b] of idxR(v)) q.push(capsula(a, b, v, ret));
       for (const z of Z) {
         if (v < z.v0 - z.ret || v > z.v1 + z.ret) continue;
-        q.push(...cortes([z.r], 1, v));
-        if (z.ret > 0) for (let i = 0; i < z.r.length - 1; i++) q.push(capsula(z.r[i], z.r[i + 1], v, z.ret));
+        q.push(...cortes(z.rs || [z.r], 1, v));  // z.rs: un recinto vecino con sus huecos
+        if (z.ret > 0) for (const r of z.rs || [z.r]) for (let i = 0; i < r.length - 1; i++) q.push(capsula(r[i], r[i + 1], v, z.ret));
       }
       for (const [a, b] of restar(tramos(v), q)) s += b - a;
     }
@@ -664,6 +698,204 @@ const Nucleo = (function () {
       for (let i = 0; i * paso <= part.largo + 1e-9; i++) { const u = t + i * paso; if (u > umax + 1e-9) break; us.push(u); }
     }
     return us;
+  }
+
+  /* Calle de servicio (d.servicio): qué filas k no se plantan (contando desde k0, la primera fila con árboles) y si dos
+     filas plantadas a y b < a son «seguidas» (vecinas, o con solo filas de una calle de servicio entre ellas). */
+  function reglasServicio(serv, k0) {
+    const per = serv ? serv.cada + serv.saltar : 0;
+    const esServicio = (k) => !!serv && (((k - k0) % per) + per) % per >= serv.cada;
+    const seguidas = (a, b) => b === a + 1 || (!!serv && b > a + 1 && b - a <= serv.saltar + 1 && Array.from({ length: b - a - 1 }, (_, i) => a + 1 + i).every(esServicio));
+    return { esServicio, seguidas };
+  }
+
+  /* ------------------------------------------------ filas en curva (mejora 19) */
+  /* Como core/filas_curva.py del plugin: la guía dibujada se suaviza (Chaikin, 3 vueltas, conservando los extremos),
+     se prolonga en recta por los dos lados (diagonal de la linde + su distancia a la guía + 10 m) y las filas son sus
+     paralelas cada calle; los árboles van sobre las NORMALES a la guía cada paso medido sobre ella. En una fila a
+     distancia d de la guía la separación entre árboles es paso·(1 − d·κ): crece por fuera de la curva y mengua por
+     dentro (se avisa si se aparta más de un 10 %). Si la curva es tan cerrada que las normales se cruzan, los árboles
+     que se pisan se quitan. Al USB va la guía (Swath Id 1, como mucho 172 vértices) y las normales de transversales. */
+  const VUELTAS_CHAIKIN = 3, H_TANGENTE = 0.5, TOL_PASO_CURVA = 0.10, MAX_VERTICES_SWATH = 172;
+  function suavizarCurva(pts, vueltas) {
+    let p = pts.map((q) => [q[0], q[1]]);
+    for (let n = 0; n < vueltas && p.length >= 3; n++) {
+      const o = [p[0]];
+      for (let i = 0; i + 1 < p.length; i++) { const a = p[i], b = p[i + 1]; o.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]); }
+      o.push(p[p.length - 1]); p = o;
+    }
+    return p;
+  }
+  function prolongarCurva(p, m) {
+    if (p.length < 2 || !(m > 0)) return p;
+    const punta = (a, b) => { const dx = a[0] - b[0], dy = a[1] - b[1], L = Math.hypot(dx, dy) || 1; return [a[0] + dx / L * m, a[1] + dy / L * m]; };
+    return [punta(p[0], p[1]), ...p, punta(p[p.length - 1], p[p.length - 2])];
+  }
+  /* Ejes curvilíneos de una polilínea g (metros): s a lo largo y t de través, positivo a la DERECHA mirando en el
+     sentido de la curva. base(s) = [x, y, nx, ny] (punto y normal unitaria a la derecha, con la tangente por diferencia
+     finita de ±0,5 m, como el plugin); st(q) = [s, t], con Newton para que st y base sean inversas al micrómetro. */
+  function marcoCurva(g) {
+    const S = [0];
+    for (let i = 1; i < g.length; i++) S.push(S[i - 1] + Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1]));
+    const L = S[S.length - 1], h = Math.min(H_TANGENTE, L / 4);
+    const punto = (s) => {
+      s = Math.max(0, Math.min(L, s));
+      const i = Math.min(g.length - 1, Math.max(1, primeroMayorIgual(S, s))), l = S[i] - S[i - 1], f = l > 0 ? (s - S[i - 1]) / l : 0, a = g[i - 1], b = g[i];
+      return [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])];
+    };
+    const base = (s) => {
+      const p = punto(s), a = punto(s - h), b = punto(s + h), n = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), 1e-12), tx = (b[0] - a[0]) / n, ty = (b[1] - a[1]) / n;
+      return [p[0], p[1], ty, -tx];
+    };
+    const st = (q) => {
+      let mejor = Infinity, s = 0;
+      for (let i = 1; i < g.length; i++) {
+        const a = g[i - 1], b = g[i], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, f = l2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) : 0;
+        const e = Math.hypot(q[0] - a[0] - f * dx, q[1] - a[1] - f * dy);
+        if (e < mejor) { mejor = e; s = S[i - 1] + f * Math.sqrt(l2); }
+      }
+      const fn = (sv) => { const [bx, by, nx, ny] = base(sv); return (q[0] - bx) * -ny + (q[1] - by) * nx; };  // (q − P(s))·tangente
+      for (let it = 0; it < 8; it++) {
+        const f = fn(s), df = (fn(s + 0.01) - fn(s - 0.01)) / 0.02, dd = Math.abs(df) > 1e-9 ? f / df : 0;
+        s = Math.max(0, Math.min(L, s - Math.max(-2, Math.min(2, dd))));
+        if (Math.abs(dd) < 1e-7) break;
+      }
+      const [bx, by, nx, ny] = base(s);
+      return [s, (q[0] - bx) * nx + (q[1] - by) * ny];
+    };
+    return { L, S, punto, base, st };
+  }
+  /* Douglas-Peucker: los vértices que se apartan más de tol de la recta entre los que se quedan. */
+  function simplificarLinea(p, tol) {
+    if (p.length < 3) return p.slice();
+    const queda = new Uint8Array(p.length), pila = [[0, p.length - 1]];
+    queda[0] = queda[p.length - 1] = 1;
+    while (pila.length) {
+      const [i, j] = pila.pop();
+      let dm = -1, km = -1;
+      for (let k = i + 1; k < j; k++) { const e = distTramoXY(p[k][0], p[k][1], p[i][0], p[i][1], p[j][0], p[j][1]); if (e > dm) { dm = e; km = k; } }
+      if (dm > tol) { queda[km] = 1; pila.push([i, km], [km, j]); }
+    }
+    return p.filter((_, k) => queda[k]);
+  }
+  /* Distancia (m) de la polilínea g a unas piezas [[exterior, ...huecos]] en metros: 0 si la toca o entra. */
+  function distanciaGuia(g, pols) {
+    const cruza = (a, b, c, e) => { const l = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return l(a, b, c) * l(a, b, e) <= 0 && l(c, e, a) * l(c, e, b) <= 0; };
+    let m = Infinity;
+    for (const pz of pols) {
+      if (g.some((q) => dentro(q, pz))) return 0;
+      for (const r of pz) for (let i = 0; i < r.length - 1; i++) for (let j = 1; j < g.length; j++) {
+        if (cruza(r[i], r[i + 1], g[j - 1], g[j])) return 0;
+        m = Math.min(m, distTramoXY(g[j][0], g[j][1], r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]), distTramoXY(r[i][0], r[i][1], g[j - 1][0], g[j - 1][1], g[j][0], g[j][1]));
+      }
+    }
+    return m;
+  }
+  /* Las filas en curva de un recinto: c lleva lo que ya ha preparado calcular (plano, linde, retranqueos, zonas…). */
+  function filasEnCurva(c) {
+    const { d, pl, aUV, calle, paso, polsEN, avisos, dF, dP } = c;
+    const g0 = [];
+    for (const p of d.curva) { const q = pl.a(p); if (!g0.length || Math.hypot(q[0] - g0[g0.length - 1][0], q[1] - g0[g0.length - 1][1]) > 1e-6) g0.push(q); }
+    let largo0 = 0;
+    for (let i = 1; i < g0.length; i++) largo0 += Math.hypot(g0[i][0] - g0[i - 1][0], g0[i][1] - g0[i - 1][1]);
+    if (g0.length < 2 || largo0 <= paso) return { ok: false, error: 'La curva guía es demasiado corta (tiene que medir más que la distancia entre árboles): vuelve a dibujarla.' };
+    const gs = suavizarCurva(g0, VUELTAS_CHAIKIN);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const pz of polsEN) for (const q of pz[0]) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    const mc = marcoCurva(prolongarCurva(gs, Math.hypot(x1 - x0, y1 - y0) + distanciaGuia(gs, polsEN) + 10));
+    /* Hasta dónde llegan las filas: t y s de los vértices de la linde y, para t, también de una rejilla de 21 × 21 puntos
+       de su caja (con una guía metida en el campo, el lado de dentro de la curva no tiene vértices: el plugin solo mira
+       los vértices y ahí se dejaba esas filas). */
+    let tmin = Infinity, tmax = -Infinity, smin = Infinity, smax = -Infinity;
+    for (const pz of polsEN) for (const q of pz[0]) { const [s, t] = mc.st(q); tmin = Math.min(tmin, t); tmax = Math.max(tmax, t); smin = Math.min(smin, s); smax = Math.max(smax, s); }
+    const celda = Math.hypot(x1 - x0, y1 - y0) / 20;
+    for (let i = 0; i <= 20; i++) for (let k = 0; k <= 20; k++) { const t = mc.st([x0 + (x1 - x0) * i / 20, y0 + (y1 - y0) * k / 20])[1]; tmin = Math.min(tmin, t - celda); tmax = Math.max(tmax, t + celda); }
+    const nS = Math.floor((mc.L - dP) / paso + 1e-9) + 1, kLo = Math.floor((tmin - dF) / calle) - 1, kHi = Math.ceil((tmax - dF) / calle) + 1;
+    if (nS * (kHi - kLo + 1) > 2e7) return { ok: false, error: 'Campo demasiado grande para este marco.' };
+    const BX = new Float64Array(nS), BY = new Float64Array(nS), NX = new Float64Array(nS), NY = new Float64Array(nS);
+    for (let j = 0; j < nS; j++) { const b = mc.base(dP + j * paso); BX[j] = b[0]; BY[j] = b[1]; NX[j] = b[2]; NY[j] = b[3]; }
+    // ¿Se puede plantar en (x, y)? Lo mismo que en las filas rectas: dentro de la linde, fuera del retranqueo y de las zonas.
+    const libre = (x, y) => { const [u, v] = aUV([x, y]); return c.libreUV(u, v); };
+    let filas = [], pisados = 0;
+    for (let k = kLo; k <= kHi; k++) {
+      const t = dF + k * calle, idx = [];
+      for (let j = 0; j < nS; j++) {
+        const x = BX[j] + t * NX[j], y = BY[j] + t * NY[j];
+        if (x < x0 || x > x1 || y < y0 || y > y1 || !libre(x, y)) continue;
+        if (idx.length) {  // normales que se cruzan (por dentro de una curva cerrada): el árbol retrocede o se pega al anterior
+          const a = idx[idx.length - 1], ax = BX[a] + t * NX[a], ay = BY[a] + t * NY[a], dx = x - ax, dy = y - ay;
+          if (dx * (BX[j] - BX[a]) + dy * (BY[j] - BY[a]) <= 0 || Math.hypot(dx, dy) < 0.5 * paso) { pisados++; continue; }
+        }
+        idx.push(j);
+      }
+      if (!idx.length) continue;
+      // Tramos de árboles seguidos: se corta donde falta una normal o donde la cuerda entre dos árboles sale de lo plantable.
+      const tramos = [];
+      for (const j of idx) {
+        const tr = tramos[tramos.length - 1], a = tr && tr[tr.length - 1];
+        if (tr && j - a <= 2 && libre((BX[a] + BX[j]) / 2 + t * (NX[a] + NX[j]) / 2, (BY[a] + BY[j]) / 2 + t * (NY[a] + NY[j]) / 2)) tr.push(j); else tramos.push([j]);
+      }
+      filas.push({ k, t, idx, tramos });
+    }
+    if (!filas.length) return { ok: false, error: 'Con este marco y retranqueo no cabe ningún árbol.' };
+    const { esServicio, seguidas } = reglasServicio(c.serv, filas[0].k);
+    let quitadoServicio = 0, filasServicio = 0;
+    if (c.serv) filas = filas.filter((f) => { if (!esServicio(f.k)) return true; quitadoServicio += f.idx.length; filasServicio++; return false; });
+    const xy = (j, t) => [BX[j] + t * NX[j], BY[j] + t * NY[j]];
+    const nArb = filas.reduce((s, f) => s + f.idx.length, 0), todos = new Float64Array(2 * nArb), arboles = [], dibujoFilas = [], porNormal = new Map();
+    let n = 0, metros = 0, pasoMin = Infinity, pasoMax = -Infinity;
+    for (const f of filas) {
+      for (const tr of f.tramos) {
+        const pts = tr.map((j) => xy(j, f.t));
+        for (let i = 1; i < pts.length; i++) { const e = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); metros += e; pasoMin = Math.min(pasoMin, e); pasoMax = Math.max(pasoMax, e); }
+        if (pts.length >= 2) dibujoFilas.push(pts.map((p) => pl.de(p[0], p[1])));
+      }
+      for (const j of f.idx) {
+        const p = pl.de(...xy(j, f.t));
+        todos[n++] = p[0]; todos[n++] = p[1];
+        if (nArb <= 30000) arboles.push(p);
+        if (!porNormal.has(j)) porNormal.set(j, []);
+        porNormal.get(j).push(f);
+      }
+    }
+    // Transversales: cada normal, de la primera a la última fila seguidas con árbol en ella, media calle más allá.
+    const transversales = [];
+    for (const j of [...porNormal.keys()].sort((a, b) => a - b)) {
+      const fs = porNormal.get(j);
+      let ini = 0;
+      for (let i = 1; i <= fs.length; i++) if (i === fs.length || !seguidas(fs[i - 1].k, fs[i].k)) {
+        transversales.push([pl.de(...xy(j, fs[ini].t - calle / 2)), pl.de(...xy(j, fs[i - 1].t + calle / 2))]);
+        ini = i;
+      }
+    }
+    // Swath «plantacion»: la guía a lo largo de todo el campo (de la proyección del primer al último vértice de la linde, una
+    // calle más), con como mucho 172 vértices.
+    const sIni = Math.max(0, smin - calle), sFin = Math.min(mc.L, smax + calle);
+    let guia = [mc.punto(sIni)];
+    for (let i = 0; i < mc.S.length; i++) if (mc.S[i] > sIni && mc.S[i] < sFin) guia.push(mc.punto(mc.S[i]));
+    guia.push(mc.punto(sFin));
+    for (let tol = 0.01; guia.length > MAX_VERTICES_SWATH && tol < 50; tol *= 2) guia = simplificarLinea(guia, tol);
+    const A = guia[0], B = guia[guia.length - 1], th = Math.round(((Math.atan2(B[0] - A[0], B[1] - A[1]) / RAD) + 360) % 360 * 1000) / 1000 % 360;
+    const ab = { a: pl.de(...A), b: pl.de(...B), largo: sFin - sIni, rumbo: th, curva: guia.map((p) => pl.de(p[0], p[1])) };
+    if (pisados) avisos.push('La curva es tan cerrada que ' + pisados + ' árboles del lado de dentro se pisaban y se han quitado.');
+    if (pasoMax > pasoMin && Math.max(Math.abs(pasoMin - paso), Math.abs(pasoMax - paso)) > TOL_PASO_CURVA * paso) {
+      const coma = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
+      avisos.push('Por la curvatura, la distancia entre árboles de una fila va de ' + coma(pasoMin) + ' a ' + coma(pasoMax) + ' m (marco ' + coma(paso) + ' m).');
+    }
+    avisos.push('Filas en curva: la pantalla tiene que guiar por la curva (Swath de curva) y sacar sus paralelas a la calle. Sin probar aún en la pantalla.');
+    // Neta: la de la linde menos retranqueo y zonas; con calle de servicio, menos lo de sus árboles (calle × paso cada uno).
+    const netaHa = Math.max(0, c.neta - quitadoServicio * calle * paso) / 10000;
+    return {
+      ok: true, avisos, areaHa: c.area / 10000, netaHa, metrosLineales: metros, tresbolillo: false, plantasLineo: 0, escuadra: null,
+      servicio: c.serv ? { ...c.serv, ancho: (c.serv.saltar + 1) * calle, filasSinPlantar: filasServicio } : null,
+      curva: { largo: sFin - sIni, vertices: guia.length, pasoMin: isFinite(pasoMin) ? pasoMin : paso, pasoMax: isFinite(pasoMax) ? pasoMax : paso, pisados },
+      perimetro: polsEN.reduce((s, p) => s + perimetro(p[0]), 0), nFilas: filas.length, nArboles: nArb,
+      transversales, ab, partidores: [], dibujoFilas, arboles, todos, contorno: c.pols.map((p) => p[0]),
+      desfase: (p) => {
+        const [s, t] = mc.st(pl.a(p)), k = Math.round((t - dF) / calle), j = Math.round((s - dP) / paso), dFila = t - (dF + k * calle), dArbol = s - (dP + j * paso);
+        return { fila: k + 1, dFila, dArbol, distancia: Math.hypot(dFila, dArbol) };
+      },
+    };
   }
 
   /* d = {poligonos:[[exterior, ...huecos]] (o anillo + huecos, formato antiguo), calle, paso, retranqueo,
@@ -683,7 +915,7 @@ const Nucleo = (function () {
     const calle = +d.calle, paso = +d.paso, ret = Math.max(0, +d.retranqueo || 0);
     if (!(calle >= 0.5 && calle <= 50)) return { ok: false, error: 'La calle debe estar entre 0,5 y 50 m.' };
     if (!(paso >= 0.2 && paso <= 50)) return { ok: false, error: 'La distancia entre árboles debe estar entre 0,2 y 50 m.' };
-    if (!isFinite(+d.rumbo)) return { ok: false, error: 'Falta el rumbo de las filas.' };
+    if (d.curva == null && !isFinite(+d.rumbo)) return { ok: false, error: 'Falta el rumbo de las filas.' };  // en curva, el rumbo lo da la guía
     /* Largo de líneo = plantas × distancia entre plantas, siempre un número entero de plantas:
        200 m a 1,5 m son 133 plantas (199,5 m). Por dentro se usa la distancia del primer al último árbol. */
     // Con partidores hacen falta los dos datos: con el largo vacío, Math.round(NaN) < 2 es falso y salía un diseño sin partidores y sin error.
@@ -696,6 +928,22 @@ const Nucleo = (function () {
     if (conPartidor && nLineo < 2) return { ok: false, campo: 'largoLineo', error: 'El líneo tiene que llevar al menos 2 plantas.' };
     const part = nLineo ? { largo: (nLineo - 1) * paso, ancho: +d.partidor.ancho } : null;
     const dlt = d.tresbolillo ? paso / 2 : 0;  // al tresbolillo, las filas impares van medio árbol adelantadas
+    /* Calle de servicio (d.servicio = {cada, saltar}): contando desde la primera fila con árboles, tras cada `cada`
+       filas plantadas se dejan `saltar` sin plantar. Las filas siguen en su sitio de la malla: la calle de servicio
+       mide (saltar + 1) × calle de fila a fila y la pantalla sigue guiando con la misma AB (el tractorista salta esas
+       pasadas). Un ancho que no sea múltiplo de la calle necesitaría otra AB, y un campo lleva una sola. */
+    let serv = null;
+    if (d.servicio) {
+      const cada = +d.servicio.cada, saltar = d.servicio.saltar == null ? 1 : +d.servicio.saltar;
+      if (!(Number.isInteger(cada) && cada >= 1)) return { ok: false, campo: 'servCada', error: 'Calle de servicio: las filas plantadas entre dos calles de servicio tienen que ser un número entero, 1 o más.' };
+      if (!(Number.isInteger(saltar) && saltar >= 1 && saltar <= 5)) return { ok: false, campo: 'servSaltar', error: 'Calle de servicio: las filas sin plantar tienen que ser un número entero de 1 a 5.' };
+      serv = { cada, saltar };
+    }
+    /* Filas en curva (d.curva = [[lon, lat], …], la guía dibujada): en marco real, como en el plugin. */
+    if (d.curva != null) {
+      if (!Array.isArray(d.curva) || d.curva.length < 2 || !d.curva.every((p) => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]))) return { ok: false, error: 'La curva guía necesita al menos 2 puntos: dibújala en el mapa (paso 4).' };
+      if (d.tresbolillo || d.escuadra || conPartidor) return { ok: false, error: 'Las filas en curva van en marco real: sin tresbolillo, falsa escuadra ni partidores (como en el programa de la oficina).' };
+    }
 
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const p of pols) for (const q of p[0]) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
@@ -703,7 +951,9 @@ const Nucleo = (function () {
     const polsEN = pols.map((p) => p.map((r) => r.map(pl.a)));
 
     // Rumbo verdadero con 3 decimales, siempre: lo que se ve, lo que se calcula y lo que va al USB es lo mismo.
-    const th = Math.round(((+d.rumbo % 360) + 360) % 360 * 1000) / 1000 % 360, t = th * RAD;
+    // En curva, el rumbo solo orienta el barrido de la linde: el de la cuerda de la guía (de su primer a su último punto).
+    const rumboBase = d.curva != null ? (() => { const a = pl.a(d.curva[0]), b = pl.a(d.curva[d.curva.length - 1]); return Math.atan2(b[0] - a[0], b[1] - a[1]) / RAD || 0; })() : +d.rumbo;
+    const th = Math.round(((rumboBase % 360) + 360) % 360 * 1000) / 1000 % 360, t = th * RAD;
     const dir = [Math.sin(t), Math.cos(t)], nor = [Math.cos(t), -Math.sin(t)];
     const aUV = (p) => [p[0] * dir[0] + p[1] * dir[1], p[0] * nor[0] + p[1] * nor[1]];
     const deUV = (u, v) => pl.de(u * dir[0] + v * nor[0], u * dir[1] + v * nor[1]);
@@ -729,7 +979,10 @@ const Nucleo = (function () {
     pols.forEach((p, i) => p.forEach((r, j) => info.push({ pieza: i, hueco: j > 0 })));
     let umin = Infinity, umax = -Infinity, vmin = Infinity, vmax = -Infinity;
     for (const p of polsEN) for (const q of p[0].map(aUV)) { const us = q[0] - kc * q[1]; umin = Math.min(umin, us); umax = Math.max(umax, us); vmin = Math.min(vmin, q[1]); vmax = Math.max(vmax, q[1]); }  // umin, umax: en la malla (u − kc·v)
-    const idxL = indiceAristas(Q, 0), idxR = indiceAristas(Q, ret), marcaL = {};
+    /* d.exterior (calcularCampo, varios diseños): el retranqueo se mide a la linde de TODO el campo, no a la de este
+       recinto: en el lado que comparte con un vecino no hay retranqueo de linde (allí manda d.vecinos, más abajo). */
+    const QR = Array.isArray(d.exterior) && d.exterior.length ? d.exterior.flatMap((p) => p.map(cerrar).filter((r) => r.length >= 4)).map((r) => r.map((p) => aUV(pl.a(p)))) : Q;
+    const idxL = indiceAristas(Q, 0), idxR = indiceAristas(QR, ret), marcaL = {};
     const tramos = (v) => tramosLinde(idxL, info, v, marcaL);
     const area = areaNeta(tramos, idxR, 0, [], [], vmin, vmax);
     if (area < 10) return { ok: false, error: pols.some((p) => seCruza(p[0])) ? 'La linde se cruza consigo misma y no encierra superficie: revisa sus puntos.' : 'La linde es demasiado pequeña.' };
@@ -745,6 +998,15 @@ const Nucleo = (function () {
       for (const w of q) { zu0 = Math.min(zu0, w[0]); zu1 = Math.max(zu1, w[0]); zv0 = Math.min(zv0, w[1]); zv1 = Math.max(zv1, w[1]); }
       Z.push({ r: q, ret: Math.max(0, +z.retranqueo || 0), u0: zu0, u1: zu1, v0: zv0, v1: zv1 });
     }
+    /* Recintos vecinos con otro diseño (d.vecinos: [[exterior, ...huecos]]): no se planta dentro ni a menos de media
+       calle de ellos. El vecino deja también su media calle: entre las dos mallas queda media calle de cada una. */
+    for (const p of d.vecinos || []) {
+      const rs = p.map(cerrar).filter((r) => r.length >= 4).map((r) => r.map((w) => aUV(pl.a(w))));
+      if (!rs.length) continue;
+      let zv0 = Infinity, zv1 = -Infinity;
+      for (const w of rs[0]) { zv0 = Math.min(zv0, w[1]); zv1 = Math.max(zv1, w[1]); }
+      Z.push({ r: rs[0], rs, ret: calle / 2, v0: zv0, v1: zv1 });
+    }
     /* Tramos de la recta v donde no se planta: a menos del retranqueo de la linde, dentro de una zona o a menos
        de su retranqueo (1 mm de tolerancia). Se calcula una vez por fila, no árbol por árbol: en 300 ha con una
        linde de 400 vértices, medir la distancia a la linde en cada árbol tardaba más de 10 s. */
@@ -753,8 +1015,8 @@ const Nucleo = (function () {
       if (ret > 0.001) for (const [a, b] of idxR(v)) q.push(capsula(a, b, v, ret - 0.001));
       for (const z of Z) {
         if (v < z.v0 - z.ret || v > z.v1 + z.ret) continue;
-        q.push(...cortes([z.r], 1, v));
-        if (z.ret > 0.001) for (let i = 0; i < z.r.length - 1; i++) q.push(capsula(z.r[i], z.r[i + 1], v, z.ret - 0.001));
+        q.push(...cortes(z.rs || [z.r], 1, v));
+        if (z.ret > 0.001) for (const r of z.rs || [z.r]) for (let i = 0; i < r.length - 1; i++) q.push(capsula(r[i], r[i + 1], v, z.ret - 0.001));
       }
       return q;
     };
@@ -790,10 +1052,47 @@ const Nucleo = (function () {
        a esa distancia): 1 mm de tolerancia a lo largo y de través. Sin ella, la última fila y el último árbol de cada
        fila entraban o no según el redondeo. */
     const TOL0 = 0.001;
+    // Avisos de la linde y del número de transversales (filas rectas y en curva).
+    const avisosLinde = (nTrans) => {
+      if (marcaL.solape) avisos.push('Dos piezas de la linde se solapan. El solape se planta, pero el retranqueo de sus bordes interiores deja huecos: une las piezas.');
+      if (pols.some((p) => p.length > 1)) avisos.push('La linde tiene huecos: la plantación los respeta, pero en el USB solo va el contorno exterior.');
+      if (pols.length > 1) avisos.push('La linde son ' + pols.length + ' piezas separadas: van en el Boundary como polígonos 1, 2… (así vienen en los paquetes reales). Sin probar aún en la pantalla.');
+      const nVert = pols.reduce((t, q) => t + q[0].length - 1, 0);
+      if (nVert > 200) avisos.push('La linde tiene ' + nVert + ' vértices; en los campos reales hay como mucho 75. Si la pantalla va lenta o no la carga, simplifica la linde (Editar → Simplificar).');
+      if (nTrans > 825) avisos.push('Salen ' + nTrans + ' transversales; lo más que se ha probado en la pantalla son 825.');
+    };
     const tramosFila = ret > TOL0 ? tramos : (v) => unirTramos([v - TOL0, v, v + TOL0].flatMap((w) => tramos(w)).map(([a, b]) => [a - TOL0, b + TOL0]));
+    if (d.curva != null) {
+      /* ¿Se puede plantar en (u, v)? Lo mismo que tramosFila y prohibidos, pero punto a punto y sin crear listas (en curva
+         cada árbol va en otra recta v): dentro de una pieza y fuera de sus huecos, a ret o más de la linde y fuera de las
+         zonas y de su retranqueo (1 mm de tolerancia, como en las filas rectas). */
+      const paridad = new Uint8Array(Q.length), visto = new Uint32Array(Q.length), tocados = [];
+      let sello = 0;
+      const corta = (a, b, u, v) => ((a[1] <= v && b[1] > v) || (b[1] <= v && a[1] > v)) && a[0] + (v - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) > u;
+      const libreUV = (u, v) => {
+        sello++; tocados.length = 0;
+        for (const [a, b, , , k] of idxL(v)) if (corta(a, b, u, v)) { if (visto[k] !== sello) { visto[k] = sello; paridad[k] = 0; tocados.push(k); } paridad[k] ^= 1; }
+        let dentroL = false;
+        for (const k of tocados) if (paridad[k] && !info[k].hueco && !tocados.some((h) => paridad[h] && info[h].hueco && info[h].pieza === info[k].pieza)) { dentroL = true; break; }
+        if (!dentroL && !(ret <= TOL0 && idxL(v).some(([a, b]) => distTramoXY(u, v, a[0], a[1], b[0], b[1]) <= TOL0))) return false;
+        if (ret > 0.001) for (const [a, b] of idxR(v)) if (distTramoXY(u, v, a[0], a[1], b[0], b[1]) < ret - 0.001) return false;
+        for (const z of Z) {
+          if (v < z.v0 - z.ret || v > z.v1 + z.ret || (z.u0 != null && (u < z.u0 - z.ret || u > z.u1 + z.ret))) continue;
+          let dz = 0;
+          for (const r of z.rs || [z.r]) for (let i = 0; i < r.length - 1; i++) if (corta(r[i], r[i + 1], u, v)) dz ^= 1;
+          if (dz) return false;
+          if (z.ret > 0.001) for (const r of z.rs || [z.r]) for (let i = 0; i < r.length - 1; i++) if (distTramoXY(u, v, r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]) < z.ret - 0.001) return false;
+        }
+        return true;
+      };
+      // La malla en curva no se ancla a un campo cargado: la guía ya la fija; «Mover» la corre desde ella.
+      const rc = filasEnCurva({ d, pl, aUV, calle, paso, polsEN, pols, avisos, serv, libreUV, area,
+        neta: Math.min(area, areaNeta(tramos, idxR, ret, Z, [], vmin, vmax, 0)), dF: mod(+d.desplFilas || 0, calle), dP: mod(+d.desplPlantas || 0, paso) });
+      if (rc.ok) avisosLinde(rc.transversales.length);
+      return rc;
+    }
     /* Filas: árboles libres en cada tramo de linde; un «trozo» es una serie de árboles seguidos a «paso». */
-    const filas = [], porDiagonal = new Map();
-    let nArb = 0, metros = 0, umi = Infinity, uma = -Infinity;
+    let filas = [];
     for (let k = -1; k < nFilasMax; k++) {
       const v = vmin + ret + dF + k * calle, us = k % 2 ? usImpar : usPar;
       const des = kc * v;  // adelanto de esta fila en falsa escuadra (0 en marco real); arb va en la malla, fila.us en el terreno
@@ -806,18 +1105,24 @@ const Nucleo = (function () {
         const trozos = [];
         let ini = 0;
         for (let j = 1; j <= arb.length; j++) if (j === arb.length || arb[j] - arb[j - 1] > paso * 1.001) { trozos.push([arb[ini] + des, arb[j - 1] + des, j - ini]); ini = j; }
-        fila.tramos.push({ a, b, n: arb.length, trozos });
-        for (const s of arb) {
-          const u = s + des;
-          fila.us.push(u);
-          const clave = Math.round((s - k * dlt) * 1000);
-          if (!porDiagonal.has(clave)) porDiagonal.set(clave, []);
-          porDiagonal.get(clave).push([k, u, v]);
-        }
-        nArb += arb.length; umi = Math.min(umi, arb[0]); uma = Math.max(uma, arb[arb.length - 1]);
-        for (const tz of trozos) metros += tz[1] - tz[0];
+        fila.tramos.push({ a, b, n: arb.length, trozos, arb });
+        for (const s of arb) fila.us.push(s + des);
       }
       if (fila.tramos.length) filas.push(fila);
+    }
+    // Calle de servicio: fuera las filas que tocan sin plantar; su franja (media calle a cada lado) no es neta.
+    const { esServicio, seguidas } = reglasServicio(serv, filas.length ? filas[0].k : 0), bandasServicio = [];
+    if (serv) filas = filas.filter((f) => { if (!esServicio(f.k)) return true; bandasServicio.push([f.v - calle / 2, f.v + calle / 2]); return false; });
+    const porDiagonal = new Map();
+    let nArb = 0, metros = 0, umi = Infinity, uma = -Infinity;
+    for (const f of filas) for (const tr of f.tramos) {
+      for (const s of tr.arb) {
+        const clave = Math.round((s - f.k * dlt) * 1000);
+        if (!porDiagonal.has(clave)) porDiagonal.set(clave, []);
+        porDiagonal.get(clave).push([f.k, s + f.des, f.v]);
+      }
+      nArb += tr.arb.length; umi = Math.min(umi, tr.arb[0]); uma = Math.max(uma, tr.arb[tr.arb.length - 1]);
+      for (const tz of tr.trozos) metros += tz[1] - tz[0];
     }
     if (!nArb) return { ok: false, error: 'Con este marco y retranqueo no cabe ningún árbol.' };
 
@@ -829,7 +1134,7 @@ const Nucleo = (function () {
     for (const clave of [...porDiagonal.keys()].sort((x, y) => x - y)) {
       const pts = porDiagonal.get(clave).sort((x, y) => x[0] - y[0]);
       let ini = 0;
-      for (let j = 1; j <= pts.length; j++) if (j === pts.length || pts[j][0] !== pts[j - 1][0] + 1) {
+      for (let j = 1; j <= pts.length; j++) if (j === pts.length || !seguidas(pts[j - 1][0], pts[j][0])) {
         const s = pts[ini], e = pts[j - 1];
         transversales.push([deUV(s[1] - dlt / 2 - kc * calle / 2, s[2] - calle / 2), deUV(e[1] + dlt / 2 + kc * calle / 2, e[2] + calle / 2)]);
         ini = j;
@@ -897,7 +1202,7 @@ const Nucleo = (function () {
         const conArb = filas.filter((f) => { const i = primeroMayorIgual(f.us, c + f.des - cerca); return i < f.us.length && f.us[i] <= c + f.des + cerca; });
         const segs = [];
         let ini = 0;
-        for (let j = 1; j <= conArb.length; j++) if (j === conArb.length || conArb[j].k !== conArb[j - 1].k + 1) {
+        for (let j = 1; j <= conArb.length; j++) if (j === conArb.length || !seguidas(conArb[j - 1].k, conArb[j].k)) {
           const va = conArb[ini].v - calle / 2, vb = conArb[j - 1].v + calle / 2;
           segs.push([deUV(c + kc * va, va), deUV(c + kc * vb, vb)]); ini = j;
         }
@@ -915,18 +1220,15 @@ const Nucleo = (function () {
         if (nArb <= 30000) arboles.push(p);
       }
     }
-    const netaHa = Math.min(area, areaNeta(tramos, idxR, ret, Z, franjas, vmin, vmax, kc)) / 10000;
-    if (marcaL.solape) avisos.push('Dos piezas de la linde se solapan. El solape se planta, pero el retranqueo de sus bordes interiores deja huecos: une las piezas.');
-    if (pols.some((p) => p.length > 1)) avisos.push('La linde tiene huecos: la plantación los respeta, pero en el USB solo va el contorno exterior.');
-    if (pols.length > 1) avisos.push('La linde son ' + pols.length + ' piezas separadas: van en el Boundary como polígonos 1, 2… (así vienen en los paquetes reales). Sin probar aún en la pantalla.');
-    const nVert = pols.reduce((t, q) => t + q[0].length - 1, 0);
-    if (nVert > 200) avisos.push('La linde tiene ' + nVert + ' vértices; en los campos reales hay como mucho 75. Si la pantalla va lenta o no la carga, simplifica la linde (Editar → Simplificar).');
-    if (transversales.length > 825) avisos.push('Salen ' + transversales.length + ' transversales; lo más que se ha probado en la pantalla son 825.');
+    const netaHa = Math.min(area, areaNeta(tramos, idxR, ret, Z, franjas, vmin, vmax, kc, bandasServicio)) / 10000;
+    avisosLinde(transversales.length);
     return {
       ok: true, avisos, areaHa: area / 10000, netaHa, metrosLineales: metros, tresbolillo: !!dlt, plantasLineo: nLineo,
       /* Falsa escuadra: null o {rumbo: el de las transversales (grados verdaderos, 0-180), angulo: el que forman con
          las filas (30-90), k: adelanto por metro de través}. */
       escuadra,
+      // Calle de servicio: null o {cada, saltar, ancho (de fila a fila, m), filasSinPlantar}.
+      servicio: serv ? { ...serv, ancho: (serv.saltar + 1) * calle, filasSinPlantar: bandasServicio.length } : null,
       perimetro: polsEN.reduce((s, p) => s + perimetro(p[0]), 0), nFilas: filas.length, nArboles: nArb,
       transversales, ab, partidores, dibujoFilas, arboles, todos, contorno: pols.map((p) => p[0]),
       /* Desfase de p [lon, lat] con la malla, mirando en el sentido del rumbo: dFila > 0 = a la derecha de la
@@ -938,6 +1240,79 @@ const Nucleo = (function () {
         const i = primeroMayorIgual(us, x), j = i >= us.length || (i > 0 && x - us[i - 1] < us[i] - x) ? i - 1 : i;
         const dFila = q[1] - (v0 + k * calle), dArbol = x - us[j];
         return { fila: k + 1, dFila, dArbol, distancia: Math.hypot(dFila, dArbol) };
+      },
+    };
+  }
+
+  /* ------------------------------------------- varios diseños en un campo (mejora 18) */
+  /* Lo que es «diseño» y puede ir distinto en cada recinto (pieza de la linde): marco, rumbo, tipo, partidores,
+     retranqueo, desfases y el ancla de la malla. Lo demás (linde, zonas, referencias, plano) es del campo. */
+  const CLAVES_DISENO = ['calle', 'paso', 'retranqueo', 'rumbo', 'tresbolillo', 'escuadra', 'desplFilas', 'desplPlantas', 'partidor', 'servicio', 'curva', 'ancla'];
+  function parametrosDiseno(d) {
+    const o = {};
+    for (const k of CLAVES_DISENO) if (d && d[k] !== undefined && d[k] !== null && d[k] !== false) o[k] = d[k];
+    return o;
+  }
+  /* ¿Dos diseños iguales? (mismos parámetros, con el rumbo a 3 decimales y los números como números) */
+  function mismoDiseno(a, b) {
+    const n = (x) => JSON.stringify(parametrosDiseno(x), (k, v) => (k === 'rumbo' && isFinite(v) ? Math.round(+v * 1000) / 1000 : v));
+    return n(a) === n(b);
+  }
+  /* Etiqueta corta del recinto k (su nombre, o «R1», «R2»… por su orden en la linde): va en el nombre de su carpeta. */
+  function etiquetaRecinto(pz, k) { return String((pz && pz.nombre) || '').trim() || 'R' + (k + 1); }
+  /* Grupos de recintos con el mismo diseño, o null si todo el campo lleva uno solo. d.grupos lo arma la interfaz
+     (une con Turf las piezas de cada grupo, como hace con la linde): [{ids: [id de pieza], poligonos}]. El diseño de
+     un grupo es el propio de su primera pieza (pieza.diseno) o, si no lleva, el del campo.
+     -> [{ids, poligonos, piezas: [{k, pz}], etiqueta, propio, diseno}] */
+  function gruposDe(d) {
+    if (!d || !Array.isArray(d.grupos) || d.grupos.length < 2 || !Array.isArray(d.piezas)) return null;
+    const campo = parametrosDiseno(d), out = [];
+    for (const g of d.grupos) {
+      const piezas = (g.ids || []).map((id) => ({ k: d.piezas.findIndex((p) => p && p.id === id) })).filter((x) => x.k >= 0).map((x) => ({ k: x.k, pz: d.piezas[x.k] }));
+      if (!piezas.length || !Array.isArray(g.poligonos) || !g.poligonos.length) continue;
+      const propio = piezas[0].pz.diseno && typeof piezas[0].pz.diseno === 'object' ? parametrosDiseno(piezas[0].pz.diseno) : null;
+      out.push({ ids: g.ids, poligonos: g.poligonos, piezas, etiqueta: piezas.map((x) => etiquetaRecinto(x.pz, x.k)).join('+'), propio: !!propio, diseno: propio || campo });
+    }
+    return out.length > 1 ? out : null;
+  }
+  /* Diseño de un campo con uno o varios diseños. Con uno solo es `calcular` tal cual. Con varios, cada grupo de
+     recintos se calcula aparte: el retranqueo se mide a la linde de todo el campo (los lados de fuera) y, en el lado
+     que comparte con un recinto de otro diseño, deja media calle suya (el vecino, la suya). Devuelve lo mismo que
+     `calcular` con todo sumado (filas, árboles, transversales... para pintar y contar) y además
+     multi: true, grupos: [{etiqueta, ids, piezas, propio, diseno, r}] (r = el `calcular` del grupo). */
+  function calcularCampo(d) {
+    const gs = gruposDe(d);
+    if (!gs) return calcular(d);
+    const comun = { zonas: d.zonas || [], plano: d.plano, exterior: d.poligonos };
+    for (const [i, g] of gs.entries()) {
+      g.r = calcular({ ...g.diseno, ...comun, poligonos: g.poligonos, vecinos: gs.filter((x, j) => j !== i).flatMap((x) => x.poligonos) });
+      if (!g.r.ok) return { ok: false, error: 'Recinto ' + g.etiqueta + ': ' + g.r.error, campo: g.r.campo, grupo: i };
+    }
+    const rs = gs.map((g) => g.r), suma = (k) => rs.reduce((s, r) => s + r[k], 0), nArb = suma('nArboles');
+    const todos = new Float64Array(2 * nArb);
+    let n = 0;
+    for (const r of rs) { todos.set(r.todos, n); n += r.todos.length; }
+    const pl = plano(...gs[0].poligonos[0][0][0], d.plano);
+    return {
+      ok: true, multi: true, grupos: gs,
+      avisos: gs.flatMap((g) => g.r.avisos.map((a) => 'Recinto ' + g.etiqueta + ': ' + a)),
+      areaHa: suma('areaHa'), netaHa: suma('netaHa'), metrosLineales: suma('metrosLineales'), nFilas: suma('nFilas'), nArboles: nArb,
+      perimetro: suma('perimetro'), tresbolillo: false, escuadra: null, plantasLineo: 0,
+      transversales: rs.flatMap((r) => r.transversales), dibujoFilas: rs.flatMap((r) => r.dibujoFilas),
+      partidores: gs.flatMap((g) => g.r.partidores.map((p) => ({ ...p, nombre: p.nombre + ' ' + g.etiqueta }))),
+      arboles: nArb <= 30000 ? rs.flatMap((r) => r.arboles) : [], todos, ab: rs[0].ab, contorno: rs.flatMap((r) => r.contorno),
+      // El desfase de un punto es el de la malla del recinto donde cae (o del más cercano).
+      desfase: (p) => {
+        const q = pl.a(p);
+        let mejor = null, dm = Infinity;
+        for (const g of gs) {
+          if (g.poligonos.some((pz) => dentro(p, pz))) return g.r.desfase(p);
+          for (const pz of g.poligonos) for (const r of pz) for (let i = 0; i < r.length - 1; i++) {
+            const a = pl.a(r[i]), b = pl.a(r[i + 1]), dd = distTramoXY(q[0], q[1], a[0], a[1], b[0], b[1]);
+            if (dd < dm) { dm = dd; mejor = g; }
+          }
+        }
+        return mejor ? mejor.r.desfase(p) : null;
       },
     };
   }
@@ -1158,17 +1533,31 @@ const Nucleo = (function () {
     return ((Math.atan2(q[0] - p[0], q[1] - p[1]) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   }
 
+  /* Carpetas del USB de un campo (r = su calcularCampo): una, con su nombre; con varios diseños, una por grupo de
+     recintos, «<campo> - <etiqueta>» (R1, R2… o el nombre del recinto), recortando el nombre del campo para que la
+     etiqueta quepa entera en los 30 caracteres. */
+  function carpetasCampo(c, r) {
+    const cam = nombreSeguro(c.campo, 'Campo');
+    if (!r || !r.multi) return [cam];
+    return r.grupos.map((g) => {
+      const suf = ' - ' + nombreSeguro(g.etiqueta, 'R'), cab = cam.slice(0, Math.max(1, 30 - suf.length)).replace(/[ .]+$/, '');
+      return nombreSeguro(cab + suf, cam);
+    });
+  }
   /* campos: [{cliente, finca, campo, diseno}] -> {archivos:[{ruta, datos}], resumen}
      resultados (opcional): los `calcular` de cada campo ya hechos (resumenExportacion), para no repetirlos. */
   function paquete(campos, ahora, resultados) {
     const f = ahora || new Date(), fecha = fechaDbf(f), hh = horas(f), archivos = [], vistos = new Set(), dic = { c: [], f: [], k: [] };
     for (const c of campos) {
-      const cli = nombreSeguro(c.cliente, 'Cliente'), fin = nombreSeguro(c.finca, 'Finca'), cam = nombreSeguro(c.campo, 'Campo');
+      const cli = nombreSeguro(c.cliente, 'Cliente'), fin = nombreSeguro(c.finca, 'Finca');
+      const rc = (resultados && resultados[campos.indexOf(c)]) || calcularCampo(c.diseno);
+      if (!rc.ok) throw new Error('«' + nombreSeguro(c.campo, 'Campo') + '»: ' + rc.error);
+      // Con varios diseños, un campo de la pantalla por grupo de recintos («<campo> - R1»): ver carpetasCampo.
+      const nombres = carpetasCampo(c, rc), partes = rc.multi ? rc.grupos.map((g, i) => ({ cam: nombres[i], r: g.r, calle: +g.diseno.calle })) : [{ cam: nombres[0], r: rc, calle: +c.diseno.calle }];
+      for (const { cam, r, calle } of partes) {
       const base = 'AgGPS/Data/' + cli + '/' + fin + '/' + cam + '/';
       if (vistos.has(base.toLowerCase())) throw new Error('Hay dos campos con el mismo nombre: ' + cli + ' / ' + fin + ' / ' + cam);
       vistos.add(base.toLowerCase());
-      const r = (resultados && resultados[campos.indexOf(c)]) || calcular(c.diseno);
-      if (!r.ok) throw new Error('«' + cam + '»: ' + r.error);
       const anillos = r.contorno.map((a) => (areaFirmada(a) > 0 ? a.slice().reverse() : a));  // horario, como ESRI
       // Un registro (una parte) por pieza, con Id 1, 2, 3…, como en los paquetes reales de Farm Works.
       const b = shp(5, anillos), plB = plano(...anillos[0][0]);
@@ -1181,14 +1570,14 @@ const Nucleo = (function () {
       // sigue enseñando. Nombre como mucho de 40 letras (ancho del campo Name).
       const refs = (c.diseno.referencias || []).filter((x) => x.coords && x.coords.length >= 2)
         .map((x) => ({ nombre: String(x.nombre || 'referencia').slice(0, 40), seg: x.coords }));
-      const lineas = [{ nombre: 'plantacion', seg: [r.ab.a, r.ab.b] }, ...r.partidores, ...refs];
+      const lineas = [{ nombre: 'plantacion', seg: r.ab.curva || [r.ab.a, r.ab.b] }, ...r.partidores, ...refs];  // en curva, la guía (Id 1)
       const s = shp(3, lineas.map((l) => l.seg));
       archivos.push({ ruta: base + 'Swaths.shp', datos: s.shp }, { ruta: base + 'Swaths.shx', datos: s.shx },
         // Como las escribe la oficina (Farm Works): sin Version, UniqueID, Operation ni NumRows, Length/Dist1/Dist2
         // a 0, hora «H:MM» de 24 h, Id 0 (recta de 2 vértices). SwathWidth = la calle, para que la pantalla trace
         // las paralelas a la calle y no al ancho del apero.
         { ruta: base + 'Swaths.dbf', datos: dbf(SWATHS, lineas.map((l) => [fecha, hh.oficina, null, l.seg.length === 2 ? 0 : 1, l.nombre, 0, 0, 0,
-          null, null, +c.diseno.calle, null]), f) });
+          null, null, calle, null]), f) });
       const lf = shp(3, r.transversales);
       archivos.push({ ruta: base + 'LineFeature.shp', datos: lf.shp }, { ruta: base + 'LineFeature.shx', datos: lf.shx },
         { ruta: base + 'LineFeature.dbf', datos: dbf(LINEFEATURE, r.transversales.map(() => [fecha, hh.sinCero, 'FW2020.0', 1517, 'Line', null, null, null, null]), f) });
@@ -1197,8 +1586,12 @@ const Nucleo = (function () {
       // El diseño completo, para releerlo idéntico (en el USB no caben zonas, huecos ni retranqueo).
       // Va dentro de AgGPS (la pantalla ya tiene ahí carpetas suyas) para que el Plan B también lo copie.
       archivos.push({ ruta: 'AgGPS/Plantadora/' + cli + '/' + fin + '/' + cam + '.json',
-        datos: utf8(JSON.stringify({ plantadora: 2, version: VERSION, cliente: c.cliente, finca: c.finca, campo: c.campo, origen: c.origen || '', guardado: c.guardado || f.getTime(), diseno: c.diseno })) });
+        // Con varios diseños, en cada carpeta el diseño entero del campo y la lista de sus carpetas (partes): al leer el
+        // USB se juntan en un solo campo.
+        datos: utf8(JSON.stringify({ plantadora: 2, version: VERSION, cliente: c.cliente, finca: c.finca, campo: c.campo, origen: c.origen || '', guardado: c.guardado || f.getTime(), diseno: c.diseno,
+          ...(rc.multi ? { partes: nombres } : {}) })) });
       for (const [k, v] of [['c', cli], ['f', fin], ['k', cam]]) if (!dic[k].includes(v)) dic[k].push(v);
+      }
     }
     const bloques = ['[Client]\r\n' + dic.c.join('\r\n'), '[Farm]\r\n' + dic.f.join('\r\n'), '[Field]\r\n' + dic.k.join('\r\n'),
       ...DICCIONARIO.map(([n, v]) => ['[' + n + ']', ...v].join('\r\n'))];
@@ -1209,15 +1602,15 @@ const Nucleo = (function () {
   /* ------------------------------------------------- resumen de lo que se exporta */
   /* Tipo de marco de un diseño, para enseñarlo. Si el diseño lo trae escrito (tipoMarco, marco o patron) manda
      eso, aunque sea un tipo que aquí no se conoce: entonces sale con su propio texto. -> {tipo, nombre} */
-  const MARCOS = { real: 'marco real', tresbolillo: 'tresbolillo', falsa_escuadra: 'falsa escuadra' };
+  const MARCOS = { real: 'marco real', tresbolillo: 'tresbolillo', falsa_escuadra: 'falsa escuadra', curva: 'filas en curva' };
   function tipoMarco(d) {
     const escrito = [d.tipoMarco, d.marco, d.patron].find((x) => typeof x === 'string' && x.trim());
-    const crudo = escrito ? escrito.trim() : d.tresbolillo ? 'tresbolillo' : (d.escuadra || d.falsaEscuadra || d.falsa_escuadra || d.cabecera) ? 'falsa_escuadra' : 'real';
+    const crudo = escrito ? escrito.trim() : Array.isArray(d.curva) ? 'curva' : d.tresbolillo ? 'tresbolillo' : (d.escuadra || d.falsaEscuadra || d.falsa_escuadra || d.cabecera) ? 'falsa_escuadra' : 'real';
     const tipo = crudo.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[\s-]+/g, '_').replace(/^marco_/, '').replace(/^falsaescuadra$/, 'falsa_escuadra');
     return { tipo, nombre: MARCOS[tipo] || crudo.replace(/_/g, ' ').slice(0, 40) };
   }
   function calcularSeguro(d) {
-    try { return calcular(d); } catch (e) { return { ok: false, error: 'No se ha podido calcular este diseño (' + ((e && e.message) || e) + ').' }; }
+    try { return calcularCampo(d); } catch (e) { return { ok: false, error: 'No se ha podido calcular este diseño (' + ((e && e.message) || e) + ').' }; }
   }
   /* Hectáreas de un polígono [exterior, ...huecos] en [lon, lat]. */
   function haPoligono(pol) {
@@ -1241,27 +1634,45 @@ const Nucleo = (function () {
       carpeta: [nombreSeguro(c.cliente, 'Cliente'), nombreSeguro(c.finca, 'Finca'), nombreSeguro(c.campo, 'Campo')] };
     if (!r) r = calcularSeguro(d);
     if (!r.ok) return { ...x, ok: false, error: r.error };
-    const rumbo = r.ab.rumbo, paso = +d.paso;
     const valida = (p) => p && Array.isArray(p.pol) && Array.isArray(p.pol[0]) && p.pol[0].length >= 3;
     const crudo = d.poligonos && d.poligonos.length ? d.poligonos : [[d.anillo || [], ...(d.huecos || [])]];
     const piezas = Array.isArray(d.piezas) && d.piezas.length && d.piezas.every(valida)
-      ? d.piezas.map((p, k) => ({ nombre: String(p.origen || 'Recinto ' + (k + 1)), pol: p.pol }))
-      : crudo.map((pol, k) => ({ nombre: crudo.length > 1 ? 'Pieza ' + (k + 1) : String(c.origen || 'Linde'), pol }));
-    // Rumbo de las transversales (la más larga) y ángulo que forman con las filas: 90° en marco real.
-    let tr = null, largoT = -1;
-    for (const t of r.transversales) { const L = Math.abs(t[1][0] - t[0][0]) + Math.abs(t[1][1] - t[0][1]); if (L > largoT) { largoT = L; tr = t; } }
-    let rumboT = tr ? rumboRad(tr[0], tr[1]) / RAD : null;
-    const q = rumboT == null ? 90 : (((rumboT - rumbo) % 180) + 180) % 180;
-    let anguloFilas = Math.min(q, 180 - q);
-    // Falsa escuadra (la cabecera va en d.escuadra): el rumbo y el ángulo que da calcular, los mismos que enseña «Resultado».
-    if (r.escuadra) { rumboT = r.escuadra.rumbo; anguloFilas = r.escuadra.angulo; }
-    let marco = tipoMarco(d);
-    if (marco.tipo === 'real' && Math.abs(anguloFilas - 90) > 0.05) marco = { tipo: 'otro', nombre: 'transversales inclinadas' };
-    return { ...x, ok: true,
-      recintos: piezas.map((p) => ({ nombre: p.nombre, ha: haPoligono(p.pol), rumbo })),
-      brutaHa: r.areaHa, netaHa: r.netaHa, rumbo, olivos: r.nArboles, filas: r.nFilas, metros: r.metrosLineales, transversales: r.transversales.length,
-      marco: { calle: +d.calle, paso, ...marco, rumboTransversales: rumboT, anguloFilas },
-      partidor: r.plantasLineo ? { cuantos: r.partidores.length, plantas: r.plantasLineo, largo: r.plantasLineo * paso, ancho: +d.partidor.ancho } : null,
+      ? d.piezas.map((p, k) => ({ nombre: String(p.nombre || p.origen || 'Recinto ' + (k + 1)), etiqueta: etiquetaRecinto(p, k), pol: p.pol }))
+      : crudo.map((pol, k) => ({ nombre: crudo.length > 1 ? 'Pieza ' + (k + 1) : String(c.origen || 'Linde'), etiqueta: 'R' + (k + 1), pol }));
+    /* Marco de un diseño dg con su cálculo rg: rumbo de las transversales (la más larga) y ángulo que forman con las
+       filas (90° en marco real; en falsa escuadra, los que da calcular, los mismos que enseña «Resultado»). */
+    const marcoDe = (dg, rg) => {
+      const rumbo = rg.ab.rumbo;
+      let tr = null, largoT = -1;
+      for (const t of rg.transversales) { const L = Math.abs(t[1][0] - t[0][0]) + Math.abs(t[1][1] - t[0][1]); if (L > largoT) { largoT = L; tr = t; } }
+      let rumboT = tr ? rumboRad(tr[0], tr[1]) / RAD : null;
+      const q = rumboT == null ? 90 : (((rumboT - rumbo) % 180) + 180) % 180;
+      let anguloFilas = Math.min(q, 180 - q);
+      if (rg.escuadra) { rumboT = rg.escuadra.rumbo; anguloFilas = rg.escuadra.angulo; }
+      let m = tipoMarco(dg);
+      if (m.tipo === 'real' && Math.abs(anguloFilas - 90) > 0.05) m = { tipo: 'otro', nombre: 'transversales inclinadas' };
+      return { calle: +dg.calle, paso: +dg.paso, ...m, rumboTransversales: rumboT, anguloFilas };
+    };
+    const partidorDe = (dg, rg) => (rg.plantasLineo ? { cuantos: rg.partidores.length, plantas: rg.plantasLineo, largo: rg.plantasLineo * +dg.paso, ancho: +dg.partidor.ancho } : null);
+    // Una línea por recinto (pieza de la linde) con el diseño que lleva; los olivos, los de su malla que caen en él.
+    const grupos = r.multi ? r.grupos : [{ piezas: piezas.map((p, k) => ({ k })), diseno: d, r, propio: false }];
+    const carpetas = carpetasCampo(c, r), lineas = [];
+    grupos.forEach((g, i) => {
+      const marcoG = marcoDe(g.diseno, g.r), partidorG = partidorDe(g.diseno, g.r);
+      for (const { k } of g.piezas) {
+        const p = piezas[k] || piezas[0];
+        lineas[k] = { nombre: p.nombre, etiqueta: p.etiqueta, ha: haPoligono(p.pol), rumbo: g.r.ab.rumbo, marco: marcoG, partidor: partidorG, servicio: g.r.servicio || null,
+          retranqueo: Math.max(0, +g.diseno.retranqueo || 0), olivos: piezas.length === 1 && !r.multi ? g.r.nArboles : contarDentro(g.r.todos, p.pol[0]),
+          propio: !!g.propio, carpeta: carpetas[r.multi ? i : 0] };
+      }
+    });
+    const marco = marcoDe(d, r.multi ? r.grupos[0].r : r);
+    return { ...x, ok: true, multi: !!r.multi, carpetas,
+      recintos: piezas.map((p, k) => lineas[k] || { nombre: p.nombre, etiqueta: p.etiqueta, ha: haPoligono(p.pol), rumbo: null, olivos: 0 }),
+      brutaHa: r.areaHa, netaHa: r.netaHa, rumbo: r.multi ? null : r.ab.rumbo, olivos: r.nArboles, filas: r.nFilas, metros: r.metrosLineales, transversales: r.transversales.length,
+      marco: r.multi ? null : marco,
+      partidor: r.multi ? null : partidorDe(d, r),
+      servicio: r.multi ? null : r.servicio || null,
       retranqueo: Math.max(0, +d.retranqueo || 0),
       zonas: (d.zonas || []).filter((z) => z && cerrar(z.anillo || []).length >= 4).map((z, k) => ({ nombre: String(z.nombre || 'Zona ' + (k + 1)),
         retranqueo: Math.max(0, +z.retranqueo || 0), ha: haPoligono([z.anillo]), partidor: !!z.partidor })),
@@ -1322,7 +1733,9 @@ const Nucleo = (function () {
       + (zonas.length ? '<path class="zona" d="' + zonas.map(cerrado).join('') + '" fill="#bdbdbd" stroke="#555" stroke-width="1"/>' : '')
       + '<path class="fila" d="' + filas.map(tramo).join('') + '" fill="none" stroke="#3d7a3d" stroke-width="0.6"/>'
       + (r.partidores.length ? '<path class="partidor" d="' + r.partidores.map((p) => tramo(p.seg)).join('') + '" fill="none" stroke="#e07b00" stroke-width="1.5" stroke-dasharray="6 4"/>' : '')
-      + '<path class="ab" d="' + tramo([r.ab.a, r.ab.b]) + '" fill="none" stroke="#b3261e" stroke-width="2.5"/>' + letra(r.ab.a, 'A') + letra(r.ab.b, 'B')
+      // Con varios diseños, el contorno de cada grupo de recintos y una AB en cada uno.
+      + (r.multi ? '<path class="recinto" d="' + r.grupos.map((g) => g.poligonos.map((p) => p.map(cerrado).join('')).join('')).join('') + '" fill="none" stroke="#1565c0" stroke-width="1.2" stroke-dasharray="5 3"/>' : '')
+      + (r.multi ? r.grupos.map((g) => g.r.ab) : [r.ab]).map((ab) => '<path class="ab" d="' + tramo(ab.curva || [ab.a, ab.b]) + '" fill="none" stroke="#b3261e" stroke-width="2.5"/>' + letra(ab.a, 'A') + letra(ab.b, 'B')).join('')
       + '<path class="norte" d="M' + (W - 14) + ' 22L' + (W - 14) + ' 4M' + (W - 18) + ' 10L' + (W - 14) + ' 4L' + (W - 10) + ' 10" fill="none" stroke="#000" stroke-width="1.5"/>'
       + '<text x="' + (W - 14) + '" y="' + (M + 8) + '" text-anchor="middle" font-size="11" font-weight="700">N</text></svg>';
   }
@@ -1623,7 +2036,21 @@ const Nucleo = (function () {
       const [cliente, finca, campo] = trasData(carpeta);
       out.push({ cliente, finca, campo, archivos: f, json: disenos.get([cliente, finca, campo].join('/').toLowerCase()) || null });
     }
-    return out.sort((a, b) => (a.cliente + a.finca + a.campo).localeCompare(b.cliente + b.finca + b.campo, 'es'));
+    /* Campo con varios diseños (mejora 18): sus carpetas («<campo> - R1», «<campo> - R2»…) llevan el mismo .json con la
+       lista de todas (partes) y se juntan en un solo campo: {…, campo: el nombre del campo, json, partes: [{campo,
+       archivos}] en el orden del .json}. Sin el .json cada carpeta sigue siendo un campo con su AB. */
+    const juntos = [], porClave = new Map();
+    for (const e of out) {
+      let j = null;
+      if (e.json) try { j = JSON.parse(new TextDecoder().decode(e.json)); } catch (err) { j = null; }
+      const lista = j && Array.isArray(j.partes) ? j.partes.map((x) => String(x).toLowerCase()) : [];
+      if (lista.length < 2 || !lista.includes(e.campo.toLowerCase())) { juntos.push(e); continue; }
+      const k = [e.cliente, e.finca, j.campo].join('/').toLowerCase();
+      if (!porClave.has(k)) { const m = { cliente: e.cliente, finca: e.finca, campo: String(j.campo || e.campo), archivos: e.archivos, json: e.json, partes: [] }; porClave.set(k, m); juntos.push(m); }
+      porClave.get(k).partes.push({ campo: e.campo, archivos: e.archivos, orden: lista.indexOf(e.campo.toLowerCase()) });
+    }
+    for (const m of porClave.values()) { m.partes.sort((a, b) => a.orden - b.orden); m.archivos = m.partes[0].archivos; }
+    return juntos.sort((a, b) => (a.cliente + a.finca + a.campo).localeCompare(b.cliente + b.finca + b.campo, 'es'));
   }
 
   /* Trabajo que guarda la pantalla en la carpeta del campo. `archivos`: {ruta dentro de la carpeta del campo: bytes}, p. ej.
@@ -1685,6 +2112,20 @@ const Nucleo = (function () {
     if (fechas.length) { out.desde = fechas[0]; out.hasta = fechas[fechas.length - 1]; }
     out.trabajos = [...trabajos];
     out.hay = !!(out.plantas.length || out.marcas.length || out.otros.length || out.recorridos.length || out.cobertura.length);
+    return out;
+  }
+
+  /* Lo plantado de varias carpetas (las de un campo con varios diseños), junto en uno como el de leerTrabajo. */
+  function unirTrabajos(lista) {
+    const out = { plantas: [], marcas: [], otros: [], recorridos: [], cobertura: [], transversales: [], trabajos: [], desde: null, hasta: null, hay: false };
+    for (const t of lista) {
+      if (!t) continue;
+      for (const k of ['plantas', 'marcas', 'otros', 'recorridos', 'cobertura', 'transversales']) out[k] = out[k].concat(t[k] || []);
+      for (const x of t.trabajos || []) if (!out.trabajos.includes(x)) out.trabajos.push(x);
+      if (t.desde && (!out.desde || t.desde < out.desde)) out.desde = t.desde;
+      if (t.hasta && (!out.hasta || t.hasta > out.hasta)) out.hasta = t.hasta;
+      out.hay = out.hay || !!t.hay;
+    }
     return out;
   }
 
@@ -2460,6 +2901,7 @@ const Nucleo = (function () {
   return { leerSubsolado, filaCerca, distanciaCampo, emparejarLineas, franjaEntre, bandaDe, largoDentro, lineaCerca, rumboEnLinde, arranqueEnPartidor, tipoLinea,
     calcular, numero, contarDentro, unirDiccionario, leerCampo, agruparCampos, esArchivoCampo: (ruta, nombre) => ARCHIVOS_CAMPO.test(nombre) || ARCHIVOS_TRABAJO.test(nombre) || esDiseno(ruta), leerTrabajo, compararPlantado, leerTiff, gradientes, clasificarPendientes, leerShp, leerDbf, unzip, paquete, zip, nombreSeguro, plano, cerrar, dentro, areaFirmada, cp1252, rumboRad,
     resumenCampo, resumenExportacion, validarCopia, croquisSvg,
+    calcularCampo, gruposDe, parametrosDiseno, mismoDiseno, etiquetaRecinto, carpetasCampo, CLAVES_DISENO, unirTrabajos,
     medidasAnillo, moverMetros, imanPunto, simplificarAnillo,
     VERSION, compactarCampo, expandirCampo,
     teselasDeCaja, cubreMdt, empaquetarMdt, desempaquetarMdt, coordsKml, revisarCoordenadas, TOPES_ZIP };
@@ -2488,6 +2930,8 @@ const ENTRADAS = {
   dPlantas: { nombre: '«Mover árboles»', vacio: 0 },
   largoLineo: { nombre: 'El largo de líneo', min: 0 },
   anchoPartidor: { nombre: 'El ancho del partidor', min: 0 },
+  servCada: { nombre: 'Las filas plantadas entre calles de servicio', min: 1, max: 1000 },
+  servSaltar: { nombre: 'Las filas sin plantar de la calle de servicio', min: 1, max: 5 },
   retZona: { nombre: 'El retranqueo de la zona', min: 0 },
   pendLat: { nombre: 'La pendiente lateral máxima', min: 0, vacio: Infinity },
   pendLon: { nombre: 'La pendiente máxima a lo largo', min: 0, vacio: Infinity },
@@ -2502,11 +2946,12 @@ function enfocarEntrada(id) {
   e.scrollIntoView({ block: 'center' }); e.focus({ preventScroll: true }); if (e.select) e.select();
 }
 /* Entradas del diseño mal escritas: [{ id, error }]. El rumbo vacío no cuenta (ahí «falta el rumbo», sin más). */
-const ENTRADAS_DISENO = ['calle', 'paso', 'retranqueo', 'rumbo', 'dFilas', 'dPlantas', 'largoLineo', 'anchoPartidor'];
+const ENTRADAS_DISENO = ['calle', 'paso', 'retranqueo', 'rumbo', 'dFilas', 'dPlantas', 'largoLineo', 'anchoPartidor', 'servCada', 'servSaltar'];
 function erroresEntrada() {
   const mal = [];
   for (const id of ENTRADAS_DISENO) {
     if (/Lineo|Partidor/.test(id) && !$('chkPartidor').checked) continue;
+    if (/^serv/.test(id) && !$('chkServicio').checked) continue;
     const r = leerNumero(id);
     if (r.error && !(id === 'rumbo' && r.vacio)) mal.push({ id, error: textoError(id, r) });
   }
@@ -2834,8 +3279,8 @@ function posicionActual() {
 }
 
 /* ------------------------------------------------------------ modos */
-const MODOS_DIBUJO = { dibujar: 'Terminar', zona: 'Terminar zona', contar: 'Contar' };
-const MODOS_MAPA_GRANDE = ['editar', 'dibujar', 'zona', 'contar'];
+const MODOS_DIBUJO = { dibujar: 'Terminar', zona: 'Terminar zona', contar: 'Contar', curva: 'Terminar curva' };
+const MODOS_MAPA_GRANDE = ['editar', 'dibujar', 'zona', 'contar', 'curva'];
 function ponerModo(modo, texto) {
   // El editor de contornos guarda lo pendiente y recoge sus asas antes de cambiar de modo.
   if (estado.editor) { const ed = estado.editor; estado.editor = null; ed.cerrar(); }
@@ -2845,7 +3290,7 @@ function ponerModo(modo, texto) {
   const grande = MODOS_MAPA_GRANDE.includes(modo);
   if (document.body.classList.contains('mapa-grande') !== grande) { document.body.classList.toggle('mapa-grande', grande); mapa.invalidateSize({ animate: false }); }
   if (modo) mapa.doubleClickZoom.disable(); else mapa.doubleClickZoom.enable();  // un doble toque daba dos toques en cualquier modo
-  for (const [id, m] of [['bSigpac', 'sigpac'], ['bCatastro', 'catastro'], ['bDibujar', 'dibujar'], ['bRumboLado', 'lado'], ['bRumbo2p', 'dos'], ['bZona', 'zona'], ['bContar', 'contar'], ['bEscuadraLado', 'cabecera']]) $(id).classList.toggle('activo', modo === m);
+  for (const [id, m] of [['bSigpac', 'sigpac'], ['bCatastro', 'catastro'], ['bDibujar', 'dibujar'], ['bRumboLado', 'lado'], ['bRumbo2p', 'dos'], ['bZona', 'zona'], ['bContar', 'contar'], ['bEscuadraLado', 'cabecera'], ['bCurva', 'curva']]) $(id).classList.toggle('activo', modo === m);
   const b = $('modo');
   if (!modo) { b.hidden = true; b.innerHTML = ''; pintarZonas(); return; }
   b.innerHTML = '';
@@ -2882,10 +3327,16 @@ mapa.on('click', async (e) => {
       if (Math.hypot(q[0], q[1]) < 5) { estado.puntos.pop(); pintarTemp(); return aviso('Los dos puntos tienen que estar a más de 5 m: toca el segundo más lejos.', true); }
       ponerRumbo(estado.poligonos ? Nucleo.rumboEnLinde(a, b, estado.poligonos, estado.plano) : rumboGrados(a, b)); ponerModo(null);  // en el plano del campo, como calcular
     }
+    return;
+  }
+  // Sin ningún modo y con varios recintos: tocar uno pone el paso 4 a editar SOLO su diseño.
+  if (!estado.modo && estado.piezas.length > 1) {
+    const pz = estado.piezas.find((x) => enAnillo(p, [x.pol[0]]) && !x.pol.slice(1).some((h) => enAnillo(p, [h])));
+    if (pz && pz !== piezaActiva() && editarRecinto(pz)) aviso('Paso 4 (Marco y rumbo): ahora cambias SOLO el diseño del recinto ' + nombreDe(pz) + '. «Volver al de todo el campo» para dejarlo.');
   }
 });
 /* Al dibujar una linde, una zona o un área, cada punto ya puesto es un asa: se arrastra antes de terminar. */
-const trazoTemp = () => { const pts = estado.puntos.map(ll); return MODOS_DIBUJO[estado.modo] && pts.length > 2 ? [...pts, pts[0]] : pts; };
+const trazoTemp = () => { const pts = estado.puntos.map(ll); return MODOS_DIBUJO[estado.modo] && estado.modo !== 'curva' && pts.length > 2 ? [...pts, pts[0]] : pts; };  // la curva guía no se cierra
 function pintarTemp() {
   capaTemp.clearLayers();
   const pts = estado.puntos.map(ll), dib = !!MODOS_DIBUJO[estado.modo];
@@ -2897,6 +3348,13 @@ function pintarTemp() {
 const textoArea = (m2) => (m2 < 10000 ? fmt(m2, 0) + ' m²' : fmt(m2 / 10000, 4) + ' ha');
 /* Medidas en vivo del dibujo: el último lado (o los dos del punto que se arrastra) y la superficie. */
 function medidaDibujo(i) {
+  if (estado.modo === 'curva') {  // la curva guía es abierta: su largo
+    let l = 0;
+    for (let k = 1; k < estado.puntos.length; k++) l += distanciaM(estado.puntos[k - 1], estado.puntos[k]);
+    const t = estado.puntos.length < 2 ? '' : 'Largo de la curva: ' + fmt(l, 1) + ' m';
+    if ($('modoMedida')) $('modoMedida').textContent = t;
+    return t;
+  }
   const n = estado.puntos.length, m = Nucleo.medidasAnillo(estado.puntos, i == null ? n - 1 : i);
   const t = n < 2 ? '' : (i == null ? 'Último lado: ' + fmt(m.antes, 2) + ' m' : 'Lados: ' + fmt(m.antes, 2) + ' m y ' + fmt(m.despues, 2) + ' m') + (n > 2 ? ' · ' + textoArea(m.area) : '');
   if ($('modoMedida')) $('modoMedida').textContent = t;
@@ -3013,6 +3471,13 @@ const ctlDibujo = {
 };
 function deshacerPunto() { estado.puntos.pop(); pintarTemp(); }
 function terminarDibujo() {
+  if (estado.modo === 'curva') {
+    if (estado.puntos.length < 2) return aviso('Toca al menos 2 puntos de la curva guía.', true);
+    const pts = estado.puntos.slice();
+    ponerModo(null); ponerCurva(pts); clearTimeout(recalcular.t); recalcular();
+    const r = estado.resultado;
+    return aviso(r ? 'Curva guía puesta: ' + fmt(r.nArboles, 0) + ' árboles ' + (r.multi ? 'en todo el campo (' + r.grupos.length + ' diseños).' : 'en ' + fmt(r.nFilas, 0) + ' filas.') : ($('resultado').textContent || 'Esa curva no vale.'), !r);
+  }
   if (estado.puntos.length < 3) return aviso('Toca al menos 3 puntos.', true);
   if (estado.modo === 'zona' && !entradaSuelta('retZona')) return;  // retranqueo vacío, negativo o con letras: no se usa 0 en silencio
   const pts = Nucleo.cerrar(estado.puntos.slice()), modo = estado.modo;
@@ -3082,6 +3547,14 @@ function unir(pols) {
 }
 function actualizarLinde(encuadrar) {
   capaLinde.clearLayers();
+  // El recinto que se editaba en el paso 4 ya no está (quitado o deshecho): el paso 4 vuelve al diseño del campo.
+  if (estado.recintoActivo && !piezaActiva()) { estado.recintoActivo = null; if (estado.disenoCampo) ponerFormulario(estado.disenoCampo); estado.disenoCampo = null; }
+  // Queda un solo recinto: su diseño, si lo tiene, pasa a ser el del campo (con uno solo no hay nada que distinguir).
+  if (estado.piezas.length === 1) {
+    const pz = estado.piezas[0];
+    if (piezaActiva()) { estado.recintoActivo = null; estado.disenoCampo = null; delete pz.diseno; }
+    else if (pz.diseno) { const { ancla: a, ...p } = pz.diseno; ponerFormulario(p); delete pz.diseno; }
+  }
   try { estado.poligonos = estado.piezas.length ? unir(estado.piezas.map((x) => x.pol)) : null; } catch (err) {
     aviso(err.message, true); estado.poligonos = null;
   }
@@ -3100,13 +3573,20 @@ function actualizarLinde(encuadrar) {
   }
   pintarPiezas(); recalcular();
 }
-function pintarPiezas() {
+/* propios: ids de los recintos con diseño propio (pintarRecintos), marcados en rosa; con varios, el botón «Diseño»
+   pone el paso 4 a editar solo ese recinto. */
+function pintarPiezas(propios) {
   const caja = $('piezas'); caja.innerHTML = '';
+  const varios = estado.piezas.length > 1;
   estado.piezas.forEach((pz) => {
     const f = document.createElement('div'); f.className = 'pieza';
-    const t = document.createElement('span'); t.textContent = pz.origen;
+    const t = document.createElement('span'); t.textContent = varios ? nombreDe(pz) : pz.origen;
+    if (propios && propios.has(pz.id)) { f.classList.add('propio'); const m = document.createElement('span'); m.className = 'marca-propio'; m.textContent = 'diseño propio'; t.appendChild(m); }
+    if (pz === piezaActiva()) f.classList.add('activa');
     const acc = document.createElement('div'); acc.className = 'botones';
-    acc.append(boton('Editar', () => editarPieza(pz)), boton('Quitar', () => ponerPieza(pz), 'peligro'));
+    acc.appendChild(boton('Editar', () => editarPieza(pz)));
+    if (varios) acc.appendChild(boton('Diseño', () => { if (editarRecinto(pz)) { irAPaso($('selRecinto').closest('section')); aviso('Paso 4: ahora cambias SOLO el diseño del recinto ' + nombreDe(pz) + '.'); } }));
+    acc.appendChild(boton('Quitar', () => ponerPieza(pz), 'peligro'));
     f.append(t, acc);
     caja.appendChild(f);
   });
@@ -3681,6 +4161,31 @@ $('chkEscuadra').onchange = () => {
   recalcular();
 };
 $('chkTresbolillo').addEventListener('change', () => { if ($('chkTresbolillo').checked && $('chkEscuadra').checked) { $('chkEscuadra').checked = false; $('filaEscuadra').hidden = true; recalcular(); } });
+/* Filas en curva: la guía dibujada (estado.curva, [[lon, lat], …]) va en el diseño si la casilla está marcada. Es
+   marco real: marcarla quita el tresbolillo, la falsa escuadra y los partidores; marcar uno de ellos la quita a ella. */
+function distanciaM(a, b) { const q = Nucleo.plano(a[0], a[1]).a(b); return Math.hypot(q[0], q[1]); }
+function ponerCurva(pts) {
+  estado.curva = pts && pts.length >= 2 ? pts : null;
+  if (pts !== undefined) { $('chkCurva').checked = !!estado.curva; $('filaCurva').hidden = !estado.curva; }
+  let l = 0;
+  for (let k = 1; estado.curva && k < estado.curva.length; k++) l += distanciaM(estado.curva[k - 1], estado.curva[k]);
+  $('estadoCurva').textContent = estado.curva ? 'Curva guía de ' + estado.curva.length + ' puntos y ' + fmt(l, 1) + ' m, en naranja en el mapa. «Dibujar la curva guía» la cambia.' : 'Falta dibujar la curva guía en el mapa: mientras, las filas van rectas, al rumbo.';
+}
+const dibujarCurva = () => (estado.poligonos ? ponerModo('curva', 'Toca los puntos de la curva guía, en orden (de un extremo al otro).') : aviso('Primero carga la linde.', true));
+$('bCurva').onclick = dibujarCurva;
+$('bBorrarCurva').onclick = () => { ponerCurva(null); $('filaCurva').hidden = false; recalcular(); };
+$('chkCurva').onchange = () => {
+  const si = $('chkCurva').checked;
+  $('filaCurva').hidden = !si; ponerCurva();
+  if (si) {
+    $('chkTresbolillo').checked = false; $('notaTresbolillo').hidden = true; ponerEscuadra(null);
+    $('chkPartidor').checked = false; $('filaPartidor').hidden = $('notaPartidor').hidden = $('filaPlantas').hidden = true;
+    if (!estado.curva) dibujarCurva();
+  } else if (estado.modo === 'curva') ponerModo(null);
+  recalcular();
+};
+const sinCurva = () => { if ($('chkCurva').checked) { $('chkCurva').checked = false; $('filaCurva').hidden = true; if (estado.modo === 'curva') ponerModo(null); recalcular(); } };
+for (const id of ['chkTresbolillo', 'chkEscuadra', 'chkPartidor']) $(id).addEventListener('change', () => { if ($(id).checked) sinCurva(); });
 $('bSigpac').onclick = () => { if (!mapa.hasLayer(capaSigpac)) capaSigpac.addTo(mapa); ponerModo('sigpac', 'Toca los recintos SIGPAC del campo (otra vez para quitarlo).'); };
 $('bCatastro').onclick = () => { if (!mapa.hasLayer(capaCatastro)) capaCatastro.addTo(mapa); ponerModo('catastro', 'Toca las parcelas catastrales del campo (otra vez para quitarla).'); };
 $('bDibujar').onclick = () => ponerModo('dibujar', 'Toca los vértices de la linde.');
@@ -3688,6 +4193,12 @@ $('bRumboLado').onclick = () => ponerModo('lado', 'Toca el lado de la linde al q
 $('bRumbo2p').onclick = () => ponerModo('dos', 'Toca dos puntos en la dirección de las filas.');
 $('bGirar90').onclick = () => { const r = num('rumbo'); ponerRumbo((isFinite(r) ? r : 0) + 90); };
 $('chkPartidor').onchange = () => { $('filaPartidor').hidden = $('notaPartidor').hidden = $('filaPlantas').hidden = !$('chkPartidor').checked; recalcular(); };
+/* Calle de servicio: {cada, saltar} o null; pone la casilla y sus dos campos. */
+function ponerServicio(sv) {
+  $('chkServicio').checked = !!sv; $('filaServicio').hidden = $('notaServicio').hidden = !sv;
+  if (sv) { $('servCada').value = String(sv.cada); $('servSaltar').value = String(sv.saltar == null ? 1 : sv.saltar); }
+}
+$('chkServicio').onchange = () => { $('filaServicio').hidden = $('notaServicio').hidden = !$('chkServicio').checked; recalcular(); };
 /* Plantas por líneo: el largo siempre es un número entero de plantas (200 m a 1,5 m → 133 plantas = 199,5 m). */
 function plantasLineo() {
   const paso = num('paso'), n = Math.round(num('largoLineo') / paso);
@@ -3712,7 +4223,7 @@ function calculando(texto) {
   c.style.bottom = document.body.classList.contains('mapa-grande') ? ($('modo').offsetHeight + 24) + 'px' : '';  // por encima de la barra de modo
   c.hidden = false;
 }
-for (const id of ['calle', 'paso', 'retranqueo', 'rumbo', 'dFilas', 'dPlantas', 'largoLineo', 'anchoPartidor']) $(id).addEventListener('input', () => { clearTimeout(recalcular.t); if (estado.poligonos) calculando(); recalcular.t = setTimeout(recalcular, 350); });
+for (const id of ['calle', 'paso', 'retranqueo', 'rumbo', 'dFilas', 'dPlantas', 'largoLineo', 'anchoPartidor', 'servCada', 'servSaltar']) $(id).addEventListener('input', () => { clearTimeout(recalcular.t); if (estado.poligonos) calculando(); recalcular.t = setTimeout(recalcular, 350); });
 for (const id of ['cliente', 'finca', 'campo']) $(id).addEventListener('input', () => escribir('plantadora.ultimo', { cliente: $('cliente').value, finca: $('finca').value }));
 for (const id of ['cliente', 'finca', 'campo']) $(id).addEventListener('input', () => marcarEntrada(id, false));
 for (const id of Object.keys(ENTRADAS)) $(id).addEventListener('change', () => normalizarEntrada(id));
@@ -3762,22 +4273,161 @@ function recordarMarco(calle, paso) {
   pintarMarcos();
 }
 
-/* --------------------------------------------------------------- cálculo */
-function disenoActual() {
+/* --------------------------------------------- un diseño por recinto (mejora 18) */
+/* Los campos del paso 4 editan el diseño de TODO el campo o, si se ha tocado un recinto, SOLO el de ese recinto
+   (estado.recintoActivo = su id; el del campo espera mientras en estado.disenoCampo). Cada pieza de la linde lleva
+   en pz.diseno su diseño propio, o nada si va con el del campo. Los recintos con el mismo diseño se unen (Turf) en
+   un grupo; con más de un grupo, el diseño lleva `grupos` y el núcleo calcula cada uno aparte (calcularCampo). */
+function parametrosFormulario() {
   return {
-    poligonos: estado.poligonos, piezas: estado.piezas, zonas: estado.zonas.map((z) => ({ anillo: z.anillo, retranqueo: z.retranqueo, ...(z.nombre ? { nombre: z.nombre } : {}),
-      ...(z.sub ? { sub: true } : {}), ...(estado.subAncla && estado.subAncla.zona === z ? { partidor: true } : {}) })),
-    // AB del subsolado: con ella y la zona «partidor» se rehace el arranque al reabrir el campo.
-    ...(estado.subAncla ? { subAB: [estado.subAncla.a, estado.subAncla.b] } : {}),
     calle: num('calle'), paso: num('paso'), retranqueo: num('retranqueo'), rumbo: isFinite(num('rumbo')) ? rumbo3(num('rumbo')) : NaN, tresbolillo: $('chkTresbolillo').checked,
     // Falsa escuadra: el trazo de la cabecera (dos puntos), solo si está marcada y no hay tresbolillo.
     ...(estado.escuadra && $('chkEscuadra').checked && !$('chkTresbolillo').checked ? { escuadra: estado.escuadra } : {}),
-    // Plano del cálculo: 'tm' en los diseños nuevos; los campos guardados antes no lo llevan y siguen con el suyo.
-    ...(estado.plano ? { plano: estado.plano } : {}),
-    desplFilas: num('dFilas') || 0, desplPlantas: num('dPlantas') || 0, ancla: anclaActual(), referencias: estado.referencias || [],
+    desplFilas: num('dFilas') || 0, desplPlantas: num('dPlantas') || 0,
     partidor: $('chkPartidor').checked ? { largo: num('largoLineo'), ancho: num('anchoPartidor') } : null,
+    servicio: $('chkServicio').checked ? { cada: num('servCada'), saltar: num('servSaltar') } : null,
+    ...(estado.curva && $('chkCurva').checked ? { curva: estado.curva } : {}),
   };
 }
+function ponerFormulario(p) {
+  const texto = (v) => (v == null || !isFinite(v) ? '' : String(v).replace('.', ','));
+  for (const [id, v] of [['calle', p.calle], ['paso', p.paso], ['retranqueo', p.retranqueo], ['rumbo', p.rumbo], ['dFilas', p.desplFilas || 0], ['dPlantas', p.desplPlantas || 0]]) $(id).value = texto(v);
+  $('chkPartidor').checked = !!p.partidor; $('filaPartidor').hidden = $('notaPartidor').hidden = $('filaPlantas').hidden = !p.partidor;
+  if (p.partidor) { $('largoLineo').value = texto(p.partidor.largo); $('anchoPartidor').value = texto(p.partidor.ancho); }
+  $('chkTresbolillo').checked = !!p.tresbolillo; $('notaTresbolillo').hidden = !p.tresbolillo;
+  ponerEscuadra(!p.tresbolillo && Array.isArray(p.escuadra) && p.escuadra.length === 2 ? p.escuadra : null);
+  ponerServicio(p.servicio || null);
+  ponerCurva(Array.isArray(p.curva) ? p.curva : null);
+}
+const piezaActiva = () => (estado.recintoActivo ? estado.piezas.find((x) => x.id === estado.recintoActivo) || null : null);
+const etiquetaDe = (pz) => Nucleo.etiquetaRecinto(pz, estado.piezas.indexOf(pz));
+const nombreDe = (pz) => etiquetaDe(pz) + (pz.nombre ? '' : ' · ' + pz.origen);
+/* Diseño propio de una pieza tal como está ahora (la activa, con lo que hay en el formulario), o null si va con el
+   del campo (también si el suyo es igual que el del campo). */
+function disenoPropio(pz, form, campo) {
+  const d = pz === piezaActiva() ? { ...form, ...(pz.diseno && pz.diseno.ancla ? { ancla: pz.diseno.ancla } : {}) } : pz.diseno;
+  return d && !Nucleo.mismoDiseno(d, d.ancla ? { ...campo, ancla: anclaActual() } : campo) ? d : null;
+}
+/* Unión de las piezas de un grupo (se guarda la última de cada grupo: unir con Turf en cada tecla sería lento). */
+const cacheUniones = new Map();
+function unirGrupo(pols) {
+  const k = JSON.stringify(pols);
+  if (!cacheUniones.has(k)) { if (cacheUniones.size > 30) cacheUniones.clear(); cacheUniones.set(k, unir(pols)); }
+  return cacheUniones.get(k);
+}
+function disenoActual() {
+  const form = parametrosFormulario(), campo = piezaActiva() && estado.disenoCampo ? estado.disenoCampo : form;
+  const piezas = estado.piezas.map((pz) => { const { diseno, ...resto } = pz, propio = disenoPropio(pz, form, campo); return propio ? { ...resto, diseno: propio } : resto; });
+  // Grupos de recintos con el mismo diseño, en el orden de su primera pieza (solo si hay más de uno).
+  let grupos = null;
+  if (piezas.some((p) => p.diseno)) {
+    const m = new Map();
+    for (const p of piezas) { const k = p.diseno ? JSON.stringify(Nucleo.parametrosDiseno(p.diseno)) : ''; if (!m.has(k)) m.set(k, []); m.get(k).push(p); }
+    if (m.size > 1) try { grupos = [...m.values()].map((ps) => ({ ids: ps.map((p) => p.id), poligonos: unirGrupo(ps.map((p) => p.pol)) })); } catch (err) { grupos = null; }
+  }
+  // Todos los recintos con el mismo diseño propio (o uno solo con el suyo): ese es el diseño del campo.
+  let efectivo = campo;
+  if (!grupos && piezas.length && piezas.every((p) => p.diseno)) { const { ancla: a, ...sinAncla } = piezas[0].diseno; efectivo = { ...campo, ...sinAncla }; piezas.forEach((p) => delete p.diseno); }
+  const { escuadra, ...resto } = efectivo;
+  return {
+    poligonos: estado.poligonos, piezas, zonas: estado.zonas.map((z) => ({ anillo: z.anillo, retranqueo: z.retranqueo, ...(z.nombre ? { nombre: z.nombre } : {}),
+      ...(z.sub ? { sub: true } : {}), ...(estado.subAncla && estado.subAncla.zona === z ? { partidor: true } : {}) })),
+    // AB del subsolado: con ella y la zona «partidor» se rehace el arranque al reabrir el campo.
+    ...(estado.subAncla ? { subAB: [estado.subAncla.a, estado.subAncla.b] } : {}),
+    calle: resto.calle, paso: resto.paso, retranqueo: resto.retranqueo, rumbo: resto.rumbo, tresbolillo: resto.tresbolillo,
+    ...(escuadra ? { escuadra } : {}),
+    // Plano del cálculo: 'tm' en los diseños nuevos; los campos guardados antes no lo llevan y siguen con el suyo.
+    ...(estado.plano ? { plano: estado.plano } : {}),
+    desplFilas: resto.desplFilas, desplPlantas: resto.desplPlantas, ancla: anclaActual(), referencias: estado.referencias || [],
+    partidor: resto.partidor,
+    ...(resto.servicio ? { servicio: resto.servicio } : {}),
+    ...(resto.curva ? { curva: resto.curva } : {}),
+    ...(grupos ? { grupos } : {}),
+  };
+}
+/* Pasa el paso 4 a editar el recinto pz (o, con null, el diseño de todo el campo). Lo escrito se queda en el que se
+   estaba editando. */
+function editarRecinto(pz) {
+  const act = piezaActiva();
+  if (pz === act) return true;
+  const mal = erroresEntrada();
+  if (mal.length) { enfocarEntrada(mal[0].id); aviso('Corrige primero lo que está en rojo (' + mal[0].error + ').', true); return false; }
+  if (['cabecera', 'lado', 'dos', 'curva'].includes(estado.modo)) ponerModo(null);
+  const form = parametrosFormulario();
+  if (act) {
+    const campo = estado.disenoCampo || form, propio = { ...form, ...(act.diseno && act.diseno.ancla ? { ancla: act.diseno.ancla } : {}) };
+    act.diseno = Nucleo.mismoDiseno(propio, propio.ancla ? { ...campo, ancla: anclaActual() } : campo) ? undefined : propio;
+    if (!act.diseno) delete act.diseno;
+  } else estado.disenoCampo = form;
+  estado.recintoActivo = pz ? pz.id : null;
+  ponerFormulario(pz ? pz.diseno || estado.disenoCampo : estado.disenoCampo);
+  if (!pz) estado.disenoCampo = null;
+  clearTimeout(recalcular.t); recalcular();
+  return true;
+}
+/* Barra «Diseño de:» y aviso grande del recinto que se edita, en el paso 4; marcas en la lista y en el mapa. */
+const capaRecintos = L.layerGroup().addTo(mapa);
+function pintarRecintos(d) {
+  const varios = estado.piezas.length > 1, act = piezaActiva();
+  const propios = new Set((d ? d.piezas : []).filter((p) => p.diseno).map((p) => p.id));
+  const sel = $('selRecinto'); sel.innerHTML = ''; sel.hidden = !varios; $('notaRecintos').hidden = !varios;
+  if (varios) {
+    const t = document.createElement('span'); t.className = 'nota'; t.style.alignSelf = 'center'; t.textContent = 'Diseño de:';
+    sel.appendChild(t);
+    const bc = boton('Todo el campo', () => editarRecinto(null)); bc.classList.toggle('activo', !act); sel.appendChild(bc);
+    for (const pz of estado.piezas) {
+      const b = boton(etiquetaDe(pz) + (propios.has(pz.id) ? ' ●' : ''), () => editarRecinto(pz));
+      b.title = pz.origen; b.classList.toggle('activo', pz === act);
+      if (propios.has(pz.id)) b.setAttribute('aria-label', etiquetaDe(pz) + ', con diseño propio');
+      sel.appendChild(b);
+    }
+  }
+  $('avisoRecinto').hidden = !act;
+  if (act) {
+    $('tituloRecinto').textContent = 'Editando SOLO el recinto ' + nombreDe(act) + (propios.has(act.id) ? ' (diseño propio)' : ' (ahora igual que el del campo)');
+    if (document.activeElement !== $('nombreRecinto')) $('nombreRecinto').value = act.nombre || '';
+    $('nombreRecinto').placeholder = 'R' + (estado.piezas.indexOf(act) + 1);
+  }
+  // En el mapa: el nombre corto de cada recinto y, en rosa, los que llevan diseño propio; el que se edita, más grueso.
+  capaRecintos.clearLayers();
+  if (varios) for (const pz of estado.piezas) {
+    const propio = propios.has(pz.id), es = pz === act;
+    if (propio || es) L.polygon(pz.pol.map((r) => r.map(ll)), { color: propio ? '#c2185b' : '#00e5ff', weight: es ? 5 : 3, dashArray: propio && !es ? '8 6' : null, fill: false, interactive: false }).addTo(capaRecintos);
+    const c = L.polygon(pz.pol[0].map(ll)).getBounds().getCenter();
+    L.marker(c, { opacity: 0, interactive: false, keyboard: false }).bindTooltip(nodoTexto(etiquetaDe(pz)), { permanent: true, direction: 'center', className: 'rotulo-recinto' + (propio ? ' propio' : '') }).addTo(capaRecintos);
+  }
+  pintarPiezas(propios);
+}
+$('bRecintoCampo').onclick = () => editarRecinto(null);
+$('bRecintoHeredar').onclick = () => {
+  const act = piezaActiva();
+  if (!act) return;
+  delete act.diseno; estado.recintoActivo = null;
+  ponerFormulario(estado.disenoCampo); estado.disenoCampo = null;
+  clearTimeout(recalcular.t); recalcular();
+  aviso('«' + nombreDe(act) + '» vuelve a llevar el diseño de todo el campo.');
+};
+$('bRecintoTodos').onclick = async () => {
+  const act = piezaActiva();
+  if (!act) return;
+  if (erroresEntrada().length) return aviso('Corrige primero lo que está en rojo.', true);
+  if (await preguntar('¿Poner el diseño de «' + nombreDe(act) + '» en TODOS los recintos? Los demás pierden el suyo y el campo queda con un solo diseño.', [['si', 'Copiar a todos', 'principal'], ['no', 'Cancelar']]) !== 'si') return;
+  const form = parametrosFormulario();
+  for (const pz of estado.piezas) delete pz.diseno;
+  estado.recintoActivo = null; estado.disenoCampo = null;
+  ponerFormulario(form);
+  clearTimeout(recalcular.t); recalcular();
+  aviso('Diseño de «' + nombreDe(act) + '» copiado a todo el campo.');
+};
+$('nombreRecinto').addEventListener('input', () => {
+  const act = piezaActiva();
+  if (!act) return;
+  act.nombre = $('nombreRecinto').value.trim() || undefined;
+  if (!act.nombre) delete act.nombre;
+  clearTimeout(recalcular.t); recalcular.t = setTimeout(recalcular, 350);
+});
+
+/* --------------------------------------------------------------- cálculo */
 function recalcular() {
   $('calculando').hidden = true;  // no se borra de la pantalla hasta que esta función acaba
   // Lo plantado se vuelve a comparar con el diseño nuevo (después, sin frenar el recálculo), y solo si el diseño
@@ -3785,8 +4435,10 @@ function recalcular() {
   clearTimeout(pintarPlantado.t);
   if (estado.plantado && clavePlantado() !== pintarPlantado.clave) { calculando('Comparando lo plantado…'); pintarPlantado.t = setTimeout(pintarPlantado, 300); }
   capaDiseno.clearLayers(); capaArboles.clearLayers(); estado.resultado = null; $('bGuardarCampo').disabled = true; $('bContar').disabled = true;
-  $('infoLinde').textContent = estado.poligonos ? estado.piezas.length + (estado.piezas.length === 1 ? ' pieza.' : ' piezas unidas en un solo campo.')
+  const dAct = disenoActual(), nDis = dAct.grupos ? dAct.grupos.length : 1;
+  $('infoLinde').textContent = estado.poligonos ? estado.piezas.length + (estado.piezas.length === 1 ? ' pieza.' : nDis > 1 ? ' piezas con ' + nDis + ' diseños distintos (los de igual diseño, unidos).' : ' piezas unidas en un solo campo.')
     : 'Sin linde. Si eliges varios recintos se unen en un solo campo.';
+  pintarRecintos(dAct);
   const caja = $('resultado');
   contar(); plantasLineo(); $('notaAncla').hidden = !estado.ancla; pintarPendientes(); pintarMapaCampo(); pintarDesfase();
   // Líneas de referencia del subsolado (agua, caminos, cabeceras): se ven y van al USB con su nombre.
@@ -3795,25 +4447,32 @@ function recalcular() {
   const conEscuadra = $('chkEscuadra').checked && !$('chkTresbolillo').checked;
   if (conEscuadra && estado.escuadra) L.polyline(estado.escuadra.map(ll), { color: '#ff7b00', weight: 7, opacity: 0.95, interactive: false }).addTo(capaDiseno);
   $('estadoEscuadra').textContent = !conEscuadra ? '' : estado.escuadra ? 'Cabecera elegida: en naranja grueso en el mapa.' : 'Falta tocar la cabecera en el mapa: mientras, sale en marco real.';
+  // Curva guía tal como se dibujó (la de trabajo, suavizada y a lo largo del campo, sale luego en rojo como la AB).
+  const conCurva = $('chkCurva').checked && !!estado.curva;
+  if (conCurva) L.polyline(estado.curva.map(ll), { color: '#ff7b00', weight: 3, dashArray: '4 6', opacity: 0.95, interactive: false }).addTo(capaDiseno);
   clearTimeout(guardarBorrador.t); guardarBorrador.t = setTimeout(guardarBorrador, 1500);
   // Entradas mal escritas: se marcan en rojo y no se calcula (nada de usar 0 o medio número en silencio).
   const mal = erroresEntrada();
   for (const id of ENTRADAS_DISENO) marcarEntrada(id, mal.some((x) => x.id === id));
-  estado.entradaMal = mal.length ? mal[0].id : (estado.poligonos && !isFinite(num('rumbo')) ? 'rumbo' : null);
+  estado.entradaMal = mal.length ? mal[0].id : (estado.poligonos && !conCurva && !isFinite(num('rumbo')) ? 'rumbo' : null);
   if (mal.length) { caja.innerHTML = ''; const p = document.createElement('p'); p.className = 'nota'; p.style.color = 'var(--bad)'; p.textContent = mal[0].error; caja.appendChild(p); return; }
-  if (!estado.poligonos || !isFinite(num('rumbo'))) { caja.innerHTML = '<p class="nota">Falta ' + (!estado.poligonos ? 'la linde' : 'el rumbo') + '.</p>'; return; }
+  if (!estado.poligonos || (!conCurva && !isFinite(num('rumbo')))) { caja.innerHTML = '<p class="nota">Falta ' + (!estado.poligonos ? 'la linde' : 'el rumbo') + '.</p>'; return; }
   let r;
-  try { r = Nucleo.calcular(disenoActual()); } catch (err) { r = { ok: false, error: 'No se ha podido calcular este diseño (' + mensajeError(err) + '). Revisa la linde y el marco.' }; }
-  if (!r.ok) { caja.innerHTML = ''; const p = document.createElement('p'); p.className = 'nota'; p.style.color = 'var(--bad)'; p.textContent = r.error; caja.appendChild(p); if (r.campo && $(r.campo)) { estado.entradaMal = r.campo; marcarEntrada(r.campo, true); } return; }
+  try { r = Nucleo.calcularCampo(dAct); } catch (err) { r = { ok: false, error: 'No se ha podido calcular este diseño (' + mensajeError(err) + '). Revisa la linde y el marco.' }; }
+  if (!r.ok) { caja.innerHTML = ''; const p = document.createElement('p'); p.className = 'nota'; p.style.color = 'var(--bad)'; p.textContent = r.error; caja.appendChild(p); if (r.campo && $(r.campo) && r.grupo == null) { estado.entradaMal = r.campo; marcarEntrada(r.campo, true); } return; }
   estado.resultado = r; $('bGuardarCampo').disabled = false; $('bContar').disabled = false;
   // Una sola polilínea de muchos tramos por capa (una por tramo eran miles de capas que crear y repintar).
   if (r.dibujoFilas.length) L.polyline(r.dibujoFilas.map((s) => s.map(ll)), { color: '#ffffff', weight: 2, opacity: 0.9, interactive: false }).addTo(capaDiseno);
   if (r.transversales.length) L.polyline(r.transversales.map((s) => s.map(ll)), { color: '#00e5ff', weight: 2, opacity: 0.85, interactive: false }).addTo(capaDiseno);
   if (r.partidores.length) L.polyline(r.partidores.map((p) => p.seg.map(ll)), { color: '#ff9100', weight: 3, dashArray: '8 6', interactive: false }).addTo(capaDiseno);
   verArboles();
-  L.polyline([ll(r.ab.a), ll(r.ab.b)], { color: '#b3261e', weight: 4 }).addTo(capaDiseno);
-  for (const [t, q] of [['A', r.ab.a], ['B', r.ab.b]]) L.marker(ll(q), { icon: L.divIcon({ className: '', html: '<div class="etiqueta-ab">' + t + '</div>', iconSize: [26, 26], iconAnchor: [13, 13] }), interactive: false }).addTo(capaDiseno);
+  // Una AB por diseño (con varios, la de cada grupo de recintos).
+  for (const ab of r.multi ? r.grupos.map((g) => g.r.ab) : [r.ab]) {
+    L.polyline((ab.curva || [ab.a, ab.b]).map(ll), { color: '#b3261e', weight: 4 }).addTo(capaDiseno);
+    for (const [t, q] of [['A', ab.a], ['B', ab.b]]) L.marker(ll(q), { icon: L.divIcon({ className: '', html: '<div class="etiqueta-ab">' + t + '</div>', iconSize: [26, 26], iconAnchor: [13, 13] }), interactive: false }).addTo(capaDiseno);
+  }
   const c = (q) => fmt(q[1], 8) + ' ; ' + fmt(q[0], 8);
+  if (r.multi) { recalcularPorRecinto(caja, r, dAct); return; }
   caja.innerHTML = '<dl class="datos">'
     + '<dt>Superficie bruta</dt><dd>' + fmt(r.areaHa, 2) + ' ha</dd>'
     + '<dt>Hectáreas netas</dt><dd>' + fmt(r.netaHa, 2) + ' ha</dd>'
@@ -3823,7 +4482,9 @@ function recalcular() {
     + '<dt>Transversales</dt><dd>' + fmt(r.transversales.length, 0) + (r.tresbolillo ? ' (diagonales)' : r.escuadra && r.escuadra.k ? ' (paralelas a la cabecera)' : '') + '</dd>'
     + (r.escuadra ? '<dt>Falsa escuadra</dt><dd>transversales a ' + fmt(r.escuadra.rumbo, 3) + '° (' + fmt(r.escuadra.angulo, 1) + '° con las filas)</dd>' : '')
     + (r.partidores.length ? '<dt>Partidores</dt><dd>' + fmt(r.partidores.length, 0) + '</dd>' : '')
-    + '<dt>Línea AB</dt><dd>' + fmt(r.ab.largo, 1) + ' m a ' + fmt(r.ab.rumbo, 3) + '° verdaderos</dd>'
+    + (r.servicio ? '<dt>Calle de servicio</dt><dd>' + textoServicio(r.servicio) + '</dd>' : '')
+    + (r.curva ? '<dt>Curva guía</dt><dd>' + fmt(r.curva.largo, 1) + ' m, ' + r.curva.vertices + ' vértices (va a la pantalla como línea de plantación) · entre árboles de ' + fmt(r.curva.pasoMin, 2) + ' a ' + fmt(r.curva.pasoMax, 2) + ' m</dd>'
+      : '<dt>Línea AB</dt><dd>' + fmt(r.ab.largo, 1) + ' m a ' + fmt(r.ab.rumbo, 3) + '° verdaderos</dd>')
     + '<dt>Punto A</dt><dd class="coord">' + c(r.ab.a) + '</dd>'
     + '<dt>Punto B</dt><dd class="coord">' + c(r.ab.b) + '</dd></dl>'
     + '<p class="nota">Hectáreas netas: linde menos retranqueo, zonas sin plantar y partidores. Metros lineales: del primer al último árbol de cada tramo de fila. Coordenadas: latitud ; longitud (ETRS89).</p>';
@@ -3831,8 +4492,64 @@ function recalcular() {
   const p = document.createElement('p'); p.className = 'nota';
   p.textContent = 'Acerca el mapa para ver cada árbol (verde). Filas en blanco, transversales en azul, partidores en naranja.';
   caja.appendChild(p);
+  if (estado.piezas.length > 1) caja.append(...listaRecintos(r, dAct));
   contar();
 }
+
+/* Resultado con varios recintos: los totales y una línea por recinto con su diseño (rumbo verdadero, marco y tipo,
+   olivos, hectáreas, partidor y retranqueo), la AB de cada diseño y los avisos. Textos de fuera con textContent. */
+function recalcularPorRecinto(caja, r, d) {
+  caja.innerHTML = '<dl class="datos">'
+    + '<dt>Superficie bruta</dt><dd>' + fmt(r.areaHa, 2) + ' ha</dd>'
+    + '<dt>Hectáreas netas</dt><dd>' + fmt(r.netaHa, 2) + ' ha</dd>'
+    + '<dt>Metros lineales</dt><dd>' + fmt(r.metrosLineales, 0) + ' m</dd>'
+    + '<dt>Filas</dt><dd>' + fmt(r.nFilas, 0) + '</dd>'
+    + '<dt>Árboles</dt><dd>' + fmt(r.nArboles, 0) + (r.netaHa > 0 ? ' (' + fmt(r.nArboles / r.netaHa, 0) + ' por ha neta)' : '') + '</dd>'
+    + '<dt>Transversales</dt><dd>' + fmt(r.transversales.length, 0) + '</dd>'
+    + (r.partidores.length ? '<dt>Partidores</dt><dd>' + fmt(r.partidores.length, 0) + '</dd>' : '') + '</dl>';
+  caja.append(...listaRecintos(r, d));
+  const abs = r.multi ? r.grupos.map((g) => [g.etiqueta, g.r.ab]) : [['', r.ab]];
+  const dl = document.createElement('dl'); dl.className = 'datos';
+  for (const [et, ab] of abs) {
+    const dt = document.createElement('dt'); dt.textContent = (ab.curva ? 'Curva guía' : 'Línea AB') + (et ? ' ' + et : '');
+    const dd = document.createElement('dd'); dd.className = 'coord'; dd.textContent = fmt(ab.largo, 1) + (ab.curva ? ' m en curva, ' + ab.curva.length + ' vértices' : ' m a ' + fmt(ab.rumbo, 3) + '°') + ' · A ' + fmt(ab.a[1], 8) + ' ; ' + fmt(ab.a[0], 8) + ' · B ' + fmt(ab.b[1], 8) + ' ; ' + fmt(ab.b[0], 8);
+    dl.append(dt, dd);
+  }
+  caja.appendChild(dl);
+  const n = document.createElement('p'); n.className = 'nota'; n.textContent = 'Hectáreas netas: linde menos retranqueo, zonas sin plantar, partidores y, entre recintos de distinto diseño, media calle de cada lado. Coordenadas: latitud ; longitud (ETRS89).';
+  caja.appendChild(n);
+  if (r.avisos.length) { const ul2 = document.createElement('ul'); ul2.className = 'avisos'; r.avisos.forEach((a) => { const li = document.createElement('li'); li.textContent = a; ul2.appendChild(li); }); caja.appendChild(ul2); }
+  const p = document.createElement('p'); p.className = 'nota';
+  p.textContent = 'Acerca el mapa para ver cada árbol (verde). Filas en blanco, transversales en azul, partidores en naranja; los recintos con diseño propio, con borde rosa.';
+  caja.appendChild(p);
+  contar();
+}
+/* Título «Por recinto» y una línea por recinto (x: el resumenCampo del diseño, si ya está hecho). */
+function listaRecintos(r, d, x) {
+  x = x || Nucleo.resumenCampo({ cliente: $('cliente').value, finca: $('finca').value, campo: $('campo').value || 'Campo', origen: estado.origen, diseno: d }, r);
+  const h = document.createElement('p'); h.style.margin = '6px 0 2px'; h.innerHTML = '<b>Por recinto</b>' + (r.multi ? ' (' + r.grupos.length + ' diseños; al USB, un campo por diseño)' : ' (todos con el mismo diseño)');
+  const ul = document.createElement('ul'); ul.className = 'por-recinto'; ul.style.paddingLeft = '1.1em'; ul.style.margin = '0';
+  if (x.ok) for (const q of x.recintos) {
+    const li = document.createElement('li'), b = document.createElement('b');
+    b.textContent = q.etiqueta + (q.nombre && q.nombre !== q.etiqueta ? ' · ' + q.nombre : '') + ': ';
+    li.append(b, recintoEnTexto(q));
+    if (q.propio) { const m = document.createElement('span'); m.className = 'marca-propio'; m.textContent = 'diseño propio'; li.appendChild(m); }
+    ul.appendChild(li);
+  }
+  return [h, ul];
+}
+/* Una línea de recinto de resumenCampo, en texto: hectáreas, olivos, marco y tipo, rumbo, partidor y retranqueo. */
+function recintoEnTexto(q) {
+  if (q.rumbo == null) return fmt(q.ha, 2) + ' ha';
+  const m = q.marco;
+  return fmt(q.ha, 2) + ' ha · ' + fmt(q.olivos, 0) + ' olivos · ' + fmt(m.calle, 2) + ' × ' + fmt(m.paso, 2) + ' m ' + m.nombre + (m.tipo === 'curva' ? '' : ' · rumbo ' + fmt(q.rumbo, 3) + '°')
+    + ' · ' + (q.partidor ? 'partidores de ' + q.partidor.plantas + ' plantas (' + fmt(q.partidor.largo, 2) + ' m), ancho ' + fmt(q.partidor.ancho, 2) + ' m' : 'sin partidores')
+    + (q.servicio ? ' · calle de servicio: ' + textoServicio(q.servicio) : '')
+    + ' · retranqueo ' + fmt(q.retranqueo, 2) + ' m';
+}
+/* «cada 10 filas, 1 sin plantar (8 m de fila a fila; 12 filas sin plantar)». */
+const textoServicio = (sv) => 'cada ' + fmt(sv.cada, 0) + ' filas, ' + fmt(sv.saltar, 0) + ' sin plantar (' + fmt(sv.ancho, 2) + ' m de fila a fila'
+  + (sv.filasSinPlantar != null ? '; ' + fmt(sv.filasSinPlantar, 0) + (sv.filasSinPlantar === 1 ? ' fila' : ' filas') + ' sin plantar en el campo' : '') + ')';
 
 /* ------------------------------------------------------------ pendientes */
 /* MDT de 5 m del IGN por WCS (en grados, admite peticiones desde el navegador). */
@@ -3898,7 +4615,10 @@ function pintarPendientes() {
     if (e.error) { caja.innerHTML = ''; const p = document.createElement('p'); p.className = 'nota'; p.style.color = 'var(--bad)'; p.textContent = textoError(id, e); caja.appendChild(p); return; }
   }
   const latMax = num('pendLat'), lonMax = num('pendLon'), { m, g } = p;
-  const x = Nucleo.clasificarPendientes(m, g, estado.poligonos, num('rumbo'), isFinite(latMax) ? latMax : Infinity, isFinite(lonMax) ? lonMax : Infinity);
+  // Con varios diseños, la pendiente lateral depende del rumbo de cada recinto: se mide la del recinto que se edita
+  // en el paso 4 (con su rumbo) o, editando el del campo, la de todo el campo con el rumbo del campo.
+  const act = piezaActiva(), gr = act && (disenoActual().grupos || []).find((x) => x.ids.includes(act.id));
+  const x = Nucleo.clasificarPendientes(m, g, gr ? gr.poligonos : estado.poligonos, num('rumbo'), isFinite(latMax) ? latMax : Infinity, isFinite(lonMax) ? lonMax : Infinity);
   const lienzo = document.createElement('canvas'); lienzo.width = m.w; lienzo.height = m.h;
   const ctx = lienzo.getContext('2d'), img = ctx.createImageData(m.w, m.h);
   for (let k = 0; k < x.marca.length; k++) if (x.marca[k] === 2) { img.data[4 * k] = 255; img.data[4 * k + 1] = 167; img.data[4 * k + 2] = 38; img.data[4 * k + 3] = 120; }
@@ -3913,7 +4633,8 @@ function pintarPendientes() {
     + '<dt>Zona naranja</dt><dd>' + fmt(x.haSupera, 2) + ' ha (' + fmt(pct, 1) + ' % del campo)</dd></dl>'
     // El MDT del IGN da la altura en metros enteros: las cifras bailan ±1 punto, y en llano la «máxima» no es real.
     + '<p class="nota">Cifras con ±1 punto de margen: el terreno del IGN viene en metros enteros.'
-    + (x.llano ? ' En un campo tan llano la máxima no se distingue de ese escalón y no se da.' : '') + '</p>';
+    + (x.llano ? ' En un campo tan llano la máxima no se distingue de ese escalón y no se da.' : '') + '</p>'
+    + (estado.piezas.length > 1 && disenoActual().grupos ? '<p class="nota">Varios diseños: ' + (gr ? 'cifras del recinto que editas en el paso 4, con su rumbo.' : 'cifras de todo el campo con el rumbo del campo; para las de un recinto con su rumbo, elígelo en el paso 4.') + '</p>' : '');
 }
 /* El terreno descargado y la casilla se guardan aparte del diseño (no cambian su huella ni van al USB), una entrada
    por campo de la lista y otra para el borrador. Si el terreno no cabe (campo muy grande o tablet llena) se guarda
@@ -3980,7 +4701,8 @@ function pintarLista() {
     const txt = document.createElement('div');
     const t = document.createElement('div'); t.className = 't'; t.textContent = c.campo;
     const s = document.createElement('div'); s.className = 's';
-    s.textContent = c.cliente + ' · ' + c.finca + ' · ' + fmt(c.diseno.calle, 2) + ' × ' + fmt(c.diseno.paso, 2) + ' m' + (c.diseno.tresbolillo ? ' al tresbolillo' : c.diseno.escuadra ? ' en falsa escuadra' : '');
+    s.textContent = c.cliente + ' · ' + c.finca + ' · ' + fmt(c.diseno.calle, 2) + ' × ' + fmt(c.diseno.paso, 2) + ' m' + (c.diseno.tresbolillo ? ' al tresbolillo' : c.diseno.escuadra ? ' en falsa escuadra' : '')
+      + (Array.isArray(c.diseno.grupos) && c.diseno.grupos.length > 1 ? ' · ' + c.diseno.grupos.length + ' diseños (uno por recinto)' : '');
     txt.append(t, s);
     const acc = document.createElement('div'); acc.className = 'botones';
     const br = boton('Borrar', () => {
@@ -4033,7 +4755,7 @@ async function puedoDescartar() {
   return false;
 }
 function marcarGuardado() { estado.huellaGuardada = huella(); }
-function nuevaGeneracion() { estado.gen = (estado.gen || 0) + 1; estado.pend = null; capaResalte.clearLayers(); estado.subAncla = null; estado.referencias = []; estado.deshacer = []; pintarDeshacer(); ponerEscuadra(null); estado.plano = 'tm'; }
+function nuevaGeneracion() { estado.recintoActivo = null; estado.disenoCampo = null; estado.gen = (estado.gen || 0) + 1; estado.pend = null; capaResalte.clearLayers(); estado.subAncla = null; estado.referencias = []; estado.deshacer = []; pintarDeshacer(); ponerEscuadra(null); ponerCurva(null); estado.plano = 'tm'; }
 function abrirCampo(c) {
   ponerModo(null); nuevaGeneracion(); cerrarSubsolado();
   estado.idEditando = c.id;
@@ -4046,6 +4768,8 @@ function abrirCampo(c) {
   $('filaPlantas').hidden = !d.partidor;
   $('chkTresbolillo').checked = !!d.tresbolillo; $('notaTresbolillo').hidden = !d.tresbolillo;
   ponerEscuadra(!d.tresbolillo && Array.isArray(d.escuadra) && d.escuadra.length === 2 ? d.escuadra : null);
+  ponerServicio(d.servicio || null);
+  ponerCurva(Array.isArray(d.curva) ? d.curva : null);
   estado.plano = d.plano === 'tm' ? 'tm' : null;  // un campo guardado con el plano antiguo se sigue calculando con él
   estado.ancla = d.ancla || null;
   estado.referencias = d.referencias || [];
@@ -4107,7 +4831,7 @@ $('bNuevo').onclick = async () => {
   ponerModo(null); nuevaGeneracion(); pintarZonas(); actualizarLinde(); marcarGuardado();
   // El marco no se borra (lo normal es repetirlo en la misma finca), pero se dice: tresbolillo y partidores no se ven sin bajar al paso 4.
   aviso('Campo nuevo. Se mantiene el marco anterior: ' + $('calle').value + ' × ' + $('paso').value + ' m, ' + ($('chkTresbolillo').checked ? 'al tresbolillo' : 'marco real')
-    + ($('chkPartidor').checked ? ', con partidores' : ', sin partidores') + ', retranqueo ' + $('retranqueo').value + ' m. Cámbialo en el paso 4 si este campo va distinto.', false, 8000);
+    + ($('chkPartidor').checked ? ', con partidores' : ', sin partidores') + ($('chkServicio').checked ? ', con calle de servicio' : '') + ', retranqueo ' + $('retranqueo').value + ' m. Cámbialo en el paso 4 si este campo va distinto.', false, 8000);
 };
 
 /* ------------------------------------------------- cargar un campo hecho */
@@ -4144,7 +4868,7 @@ function mostrarCamposLeidos(lista) {
     const t = document.createElement('p'); t.className = 'nota'; t.style.width = '100%';
     t.textContent = 'Hay ' + lista.length + ' campos' + (vistas.some((v) => v.dist != null) ? ', del más cercano al más lejano' : '') + '. Toca el que quieras abrir:';
     caja.appendChild(t);
-    for (const v of ordenarPorDistancia(vistas)) caja.appendChild(boton([v.c.cliente, v.c.finca, v.c.campo].filter(Boolean).join(' / ') + (v.c.conTrabajo ? ' (con lo plantado)' : '') + textoDistancia(v), async () => { if (await puedoDescartar()) cargarCampo(v.c); }));
+    for (const v of ordenarPorDistancia(vistas)) caja.appendChild(boton([v.c.cliente, v.c.finca, v.c.campo].filter(Boolean).join(' / ') + (v.c.partes ? ' (' + v.c.partes.length + ' diseños)' : '') + (v.c.conTrabajo ? ' (con lo plantado)' : '') + textoDistancia(v), async () => { if (await puedoDescartar()) cargarCampo(v.c); }));
   };
   pintar(); verCampos(vistas, pintar);
 }
@@ -4276,9 +5000,11 @@ function pintarPlantado() {
 $('bQuitarPlantado').onclick = () => { estado.plantado = null; pintarPlantado(); };
 function cargarCampo(c) {
   nuevaGeneracion(); cerrarSubsolado();
+  // Campo con varios diseños (mejora 18): sus carpetas del USB, juntas (Nucleo.agruparCampos), cada una con su lector.
+  const partes = c.partes ? c.partes.map((p) => { const idx = new Map(Object.keys(p.archivos).map((k) => [k.toLowerCase(), p.archivos[k]])); return { ...p, leer: (n) => idx.get(n.toLowerCase()) || null }; }) : null;
   // Lo que ha hecho la pantalla en el campo (plantas, marcas, recorrido, cobertura). Si no trae nada, todo sigue como antes.
   let trabajo = null;
-  try { trabajo = Nucleo.leerTrabajo(c.archivos); } catch (err) { aviso('No se pudo leer lo plantado en «' + c.campo + '»: ' + mensajeError(err), true); }
+  try { trabajo = partes ? Nucleo.unirTrabajos(partes.map((p) => Nucleo.leerTrabajo(p.archivos))) : Nucleo.leerTrabajo(c.archivos); } catch (err) { aviso('No se pudo leer lo plantado en «' + c.campo + '»: ' + mensajeError(err), true); }
   const hayPlantado = !!(trabajo && trabajo.hay), nota = hayPlantado ? ' Trae lo plantado por la pantalla: míralo en el paso 1.' : '';
   if (!c.leer('Boundary.shp')) {
     $('camposLeidos').innerHTML = '';
@@ -4286,6 +5012,7 @@ function cargarCampo(c) {
     ponerPlantado(trabajo, c); encuadrarPlantado();
     return aviso('«' + c.campo + '» no trae linde: se ve lo plantado' + (estado.resultado ? ', comparado con el diseño que tienes abierto.' : '. Para compararlo, abre su diseño de la lista.'), !estado.resultado);
   }
+  if (partes) return cargarCampoPartes(c, partes, trabajo, nota);
   let x;
   try { x = Nucleo.leerCampo(c.leer, 'auto'); } catch (err) { return aviso('No se pudo leer «' + c.campo + '»: ' + err.message, true); }
   // Si el USB trae el diseño completo y cuadra con lo que hay en el campo, se abre tal cual (con zonas, huecos y retranqueo).
@@ -4320,12 +5047,53 @@ function cargarCampo(c) {
   $('chkPartidor').checked = !!x.partidor;
   $('filaPartidor').hidden = $('notaPartidor').hidden = $('filaPlantas').hidden = !x.partidor;
   if (x.partidor) { puesto('largoLineo', x.partidor.largo); puesto('anchoPartidor', x.partidor.ancho); }
+  ponerServicio(null);  // sin el .json no se sabe qué filas eran de servicio
+  ponerCurva(null);  // ni, si la línea de plantación era una curva, cómo era la guía dibujada (va en recto, por su AB)
   estado.ancla = x.ancla && x.ancla.arbol ? x.ancla : null;
   estado.piezas = x.poligonos.map((pol, k) => ({ id: 'U' + Date.now() + '-' + k, origen: 'Cargado: ' + c.campo + (x.poligonos.length > 1 ? ' (' + (k + 1) + ')' : ''), pol }));
   $('camposLeidos').innerHTML = '';
   pintarZonas(); actualizarLinde(true); ponerPlantado(trabajo, c);
   const falta = x.avisos.length ? ' ' + x.avisos.join(' ') : '';
   aviso('Campo «' + c.campo + '» cargado. En el USB no vienen el retranqueo, las zonas sin plantar ni los huecos de la linde: revísalos antes de volver a exportar.' + falta + nota, true);
+}
+/* Campo con varios diseños: si el .json cuadra con TODAS sus carpetas (linde y rumbo de cada una), se abre tal cual;
+   si no, un recinto por carpeta, cada uno con el diseño que dan su AB y sus transversales (y su malla anclada). */
+const cajaLinde = (pp) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const q of pp) for (const v of q[0]) { b[0] = Math.min(b[0], v[0]); b[1] = Math.min(b[1], v[1]); b[2] = Math.max(b[2], v[0]); b[3] = Math.max(b[3], v[1]); } return b; };
+function cargarCampoPartes(c, partes, trabajo, nota) {
+  let xs;
+  try { xs = partes.map((p) => Nucleo.leerCampo(p.leer, 'auto')); } catch (err) { return aviso('No se pudo leer «' + c.campo + '»: ' + err.message, true); }
+  try {
+    const j = JSON.parse(new TextDecoder().decode(c.json)), d = j.diseno, r = Nucleo.calcularCampo(d);
+    const cuadra = r.ok && r.multi && r.grupos.length === xs.length && xs.every((x, i) => {
+      const g = r.grupos[i], cj = cajaLinde(g.poligonos), cu = cajaLinde(x.poligonos), dr = Math.abs(((x.rumbo - g.r.ab.rumbo) % 180 + 270) % 180 - 90);
+      return cj.every((v, k) => Math.abs(v - cu[k]) < 2e-5) && dr < 0.002 && Math.abs((x.calle || g.diseno.calle) - g.diseno.calle) < 0.001;
+    });
+    if (cuadra) {
+      abrirCampo({ id: null, cliente: j.cliente || c.cliente, finca: j.finca || c.finca, campo: j.campo || c.campo, origen: j.origen, diseno: d });
+      estado.idEditando = null; estado.huellaGuardada = ''; $('camposLeidos').innerHTML = '';
+      ponerPlantado(trabajo, c);
+      return aviso('Campo «' + (j.campo || c.campo) + '» cargado con su diseño completo: ' + xs.length + ' diseños, uno por grupo de recintos (zonas, huecos y retranqueos incluidos).' + nota);
+    }
+    aviso('El diseño guardado no cuadra con lo que hay en el USB (¿se cambió en la pantalla?): se abre lo que hay en el USB, un diseño por carpeta.', true);
+  } catch (e) { /* diseño ilegible: se sigue con lo del USB */ }
+  ponerModo(null);
+  estado.idEditando = null; estado.zonas = []; estado.areaConteo = null;
+  if (c.cliente) $('cliente').value = c.cliente;
+  if (c.finca) $('finca').value = c.finca;
+  $('campo').value = c.campo;
+  const ret = num('retranqueo');
+  const disenoDe = (x) => ({ calle: x.calle, paso: x.paso, retranqueo: isFinite(ret) ? ret : 0, rumbo: x.rumbo, tresbolillo: !!x.tresbolillo, ...(x.escuadra ? { escuadra: x.escuadra } : {}),
+    desplFilas: 0, desplPlantas: 0, partidor: x.partidor || null, ...(x.ancla && x.ancla.arbol ? { ancla: x.ancla } : {}) });
+  const { ancla, ...d0 } = disenoDe(xs[0]);
+  ponerFormulario(d0);
+  estado.ancla = ancla || null;
+  estado.plano = xs[0].plano || (xs[0].rumbo == null ? 'tm' : null);
+  estado.piezas = xs.flatMap((x, i) => x.poligonos.map((pol, k) => ({ id: 'U' + Date.now() + '-' + i + '-' + k, origen: 'Cargado: ' + partes[i].campo + (x.poligonos.length > 1 ? ' (' + (k + 1) + ')' : ''), pol,
+    ...(i ? { diseno: disenoDe(x) } : {}) })));
+  $('camposLeidos').innerHTML = '';
+  pintarZonas(); actualizarLinde(true); ponerPlantado(trabajo, c);
+  const falta = xs.flatMap((x) => x.avisos);
+  aviso('Campo «' + c.campo + '» cargado: ' + xs.length + ' carpetas del USB, un recinto con su diseño por cada una. En el USB no vienen el retranqueo, las zonas sin plantar ni los huecos de la linde: revísalos antes de volver a exportar.' + (falta.length ? ' ' + falta.join(' ') : '') + nota, true);
 }
 $('bCargarUsb').onclick = async () => {
   if (!window.showDirectoryPicker) return aviso('Este navegador no deja abrir carpetas: usa «Cargar .zip».', true);
@@ -4589,7 +5357,7 @@ function aplicarSubsolado() {
   $('campo').value = lindes.length === 1 && !/^Linde del campo/.test(lindes[0].nombre) ? lindes[0].nombre : c.campo;
   if (l.ancho) $('calle').value = String(l.ancho).replace('.', ',');
   $('chkPartidor').checked = false; $('filaPartidor').hidden = $('notaPartidor').hidden = $('filaPlantas').hidden = true;
-  $('chkTresbolillo').checked = false; $('notaTresbolillo').hidden = true;
+  $('chkTresbolillo').checked = false; $('notaTresbolillo').hidden = true; ponerServicio(null); ponerCurva(null);
   $('dFilas').value = '0'; $('dPlantas').value = '0';
   estado.ancla = { fila: F };
   // rumboPend: el rumbo exacto se mide sobre la linde (actualizarLinde lo pone en cuanto la hay); mientras, el de la AB.
@@ -4664,13 +5432,25 @@ function nodoResumenCampo(x) {
     dl.append(dt, dd);
   };
   const m = x.marco, pt = x.partidor, ha = (v) => fmt(v, 2) + ' ha', grados = (v) => fmt(v, 3) + '°';
-  fila(x.recintos.length === 1 ? 'Recinto' : 'Recintos (' + x.recintos.length + ')', x.recintos.map((q) => q.nombre + ': ' + ha(q.ha) + ' · rumbo ' + grados(q.rumbo)));
+  // Con varios diseños (mejora 18), cada recinto con el suyo entero y, al USB, un campo por diseño.
+  if (x.multi) {
+    fila('Recintos (' + x.recintos.length + '), cada uno con su diseño', x.recintos.map((q) => q.etiqueta + (q.nombre !== q.etiqueta ? ' · ' + q.nombre : '') + (q.propio ? ' (diseño propio)' : '') + ': ' + recintoEnTexto(q)));
+    fila('Al USB (' + x.carpetas.length + ' campos)', x.carpetas);
+    fila('Superficie', 'bruta ' + ha(x.brutaHa) + ' · neta ' + ha(x.netaHa));
+    fila('Olivos', fmt(x.olivos, 0) + ' en ' + fmt(x.filas, 0) + (x.filas === 1 ? ' fila' : ' filas'));
+    if (x.zonas.length) fila('Zonas sin plantar (' + x.zonas.length + ')', x.zonas.map((z) => z.nombre + ': retranqueo ' + fmt(z.retranqueo, 2) + ' m · ' + ha(z.ha)));
+    s.appendChild(dl);
+    return s;
+  }
+  const enCurva = m.tipo === 'curva';
+  fila(x.recintos.length === 1 ? 'Recinto' : 'Recintos (' + x.recintos.length + ')', x.recintos.map((q) => q.nombre + ': ' + ha(q.ha) + (enCurva ? ' · en curva' : ' · rumbo ' + grados(q.rumbo)) + (x.recintos.length > 1 ? ' · ' + fmt(q.olivos, 0) + ' olivos' : '')));
   fila('Superficie', 'bruta ' + ha(x.brutaHa) + ' · neta ' + ha(x.netaHa));
-  fila('Rumbo verdadero', grados(x.rumbo));
+  fila('Rumbo verdadero', enCurva ? 'Filas en curva: guía de ' + fmt(x.ab.largo, 1) + ' m (' + x.ab.curva.length + ' vértices), de A a B a ' + grados(x.rumbo) : grados(x.rumbo));
   fila('Olivos', fmt(x.olivos, 0) + ' en ' + fmt(x.filas, 0) + (x.filas === 1 ? ' fila' : ' filas'));
   fila('Marco', fmt(m.calle, 2) + ' × ' + fmt(m.paso, 2) + ' m · ' + m.nombre
-    + (m.tipo !== 'real' && m.rumboTransversales != null ? ' · transversales a ' + grados(m.rumboTransversales) + ' (' + fmt(m.anguloFilas, 1) + '° con las filas)' : ''));
+    + (m.tipo !== 'real' && m.tipo !== 'curva' && m.rumboTransversales != null ? ' · transversales a ' + grados(m.rumboTransversales) + ' (' + fmt(m.anguloFilas, 1) + '° con las filas)' : ''));
   fila('Partidores', pt ? 'Sí, ' + fmt(pt.cuantos, 0) + ' · líneo de ' + fmt(pt.largo, 2) + ' m (' + fmt(pt.plantas, 0) + ' plantas) · ancho ' + fmt(pt.ancho, 2) + ' m' : 'No');
+  if (x.servicio) fila('Calle de servicio', textoServicio(x.servicio) + '. La pantalla guía todas las pasadas: sáltate las de las filas sin plantar.');
   fila('Retranqueo', fmt(x.retranqueo, 2) + ' m');
   if (x.zonas.length) fila('Zonas sin plantar (' + x.zonas.length + ')', x.zonas.map((z) => z.nombre + ': retranqueo ' + fmt(z.retranqueo, 2) + ' m · ' + ha(z.ha)));
   s.appendChild(dl);
@@ -4733,7 +5513,12 @@ function nodoHojaCampo(x, r, c) {
   const t = document.createElement('h2'); t.textContent = [x.cliente, x.finca, x.campo].join(' · ');
   const dl = document.createElement('dl'); dl.className = 'datos';
   const coord = (q) => fmt(q[1], 8) + ' ; ' + fmt(q[0], 8);
-  for (const [k, v] of [['Punto A', coord(x.ab.a)], ['Punto B', coord(x.ab.b)], ['Línea AB', fmt(x.ab.largo, 1) + ' m a ' + fmt(x.ab.rumbo, 3) + '° verdaderos'],
+  // Con varios diseños, la AB de cada campo del USB (uno por diseño), con el nombre de su carpeta.
+  // En curva, A y B son los extremos de la curva guía, que es la que va a la pantalla.
+  const linea = (ab, suf) => (ab.curva ? ['Curva guía' + suf, fmt(ab.largo, 1) + ' m, ' + ab.curva.length + ' vértices: la pantalla saca sus paralelas a la calle'] : ['Línea AB' + suf, fmt(ab.largo, 1) + ' m a ' + fmt(ab.rumbo, 3) + '° verdaderos']);
+  const abs = x.multi ? r.grupos.flatMap((g, i) => [['Punto A · ' + x.carpetas[i], coord(g.r.ab.a)], ['Punto B · ' + x.carpetas[i], coord(g.r.ab.b)], linea(g.r.ab, ' · ' + x.carpetas[i])])
+    : [['Punto A', coord(x.ab.a)], ['Punto B', coord(x.ab.b)], linea(x.ab, '')];
+  for (const [k, v] of [...abs,
     ['Filas', fmt(x.filas, 0)], ['Metros de fila', fmt(x.metros, 0) + ' m'], ['Transversales', fmt(x.transversales, 0)],
     ...(x.referencias.length ? [['Líneas de referencia', x.referencias.join(', ')]] : [])]) {
     const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd);
@@ -5000,7 +5785,7 @@ for (const sec of document.querySelectorAll('#panel section')) {
    Se repinta cada vez que «Resultado» se reescribe, así no depende de por dónde salga recalcular(). */
 function pintarTira() {
   const t = $('tiraRes'), r = estado.resultado;
-  if (r) { t.className = ''; t.textContent = fmt(r.nArboles, 0) + ' olivos · ' + fmt(r.netaHa, 2) + ' ha netas · ' + fmt(r.ab.rumbo, 3) + '°'; return; }
+  if (r) { t.className = ''; t.textContent = fmt(r.nArboles, 0) + ' olivos · ' + fmt(r.netaHa, 2) + ' ha netas · ' + (r.multi ? r.grupos.length + ' diseños' : r.curva ? 'en curva' : fmt(r.ab.rumbo, 3) + '°') + (piezaActiva() ? ' · paso 4 en ' + etiquetaDe(piezaActiva()) : ''); return; }
   const p = $('resultado').querySelector('p'), texto = p ? p.textContent : '';
   t.className = /^Falta/.test(texto) ? 'falta' : 'mal'; t.textContent = texto;
 }
@@ -5009,7 +5794,7 @@ function pintarTira() {
 const SOL = 'plantadora.sol';
 function engordarSol() {
   const k = document.body.classList.contains('sol') ? 2 : 1;
-  for (const capa of [capaLinde, capaZonas, capaDiseno]) capa.eachLayer((l) => {
+  for (const capa of [capaLinde, capaZonas, capaDiseno, capaRecintos]) capa.eachLayer((l) => {
     if (!l.setStyle || !l.options || l.options.weight == null) return;
     if (l.options.pesoBase == null) l.options.pesoBase = l.options.weight;
     if (l.options.weight !== l.options.pesoBase * k) l.setStyle({ weight: l.options.pesoBase * k });
