@@ -2,16 +2,15 @@
    - La página y sus archivos: primero la red (si hay internet, la última versión publicada); si la red no
      contesta en 3 s o no hay, la última copia guardada. Así se actualiza sola al abrirla con cobertura y
      abre rápido con una raya.
-   - Librerías del CDN (Leaflet, Turf): se guardan al instalar y se refrescan por detrás. Sin ellas la
-     página no arranca, así que tienen que estar aunque no haya red.
-   - Mapas, SIGPAC, Catastro y terreno: no se guardan (pesan mucho y cambian); sin red no se ven. */
-const CACHE = 'plantadora-2026.12.07';  // cambiarlo en cada publicación con cambios en sw.js
-const CDN = 'https://cdnjs.cloudflare.com/';
-const LIBRERIAS = [
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js',
-];
+   - Librerías (Leaflet, Turf): van en lib/, junto a la página, y se guardan al instalar con ella. Sin ellas la
+     página no arranca, así que tienen que estar aunque no haya red. Nada se pide ya a un CDN de terceros.
+   - Mapas, SIGPAC, Catastro y terreno: no se guardan (pesan mucho y cambian); sin red no se ven. La excepción es la
+     ortofoto de un campo cuando se pide con «Guardar mapa de este campo»: la guarda la página en su propia caché
+     (plantadora-teselas-…), que aquí no se toca ni se borra al actualizar. */
+const VERSION = '2026.12.08';  // la misma que en plantadora.html (prueba_rend.mjs falla si difieren); cambiarla en cada publicación
+const CACHE = 'plantadora-' + VERSION;
+const LIBRERIAS = ['./lib/leaflet.min.css', './lib/leaflet.min.js', './lib/turf.min.js', './lib/images/layers.png', './lib/images/layers-2x.png',
+  './lib/images/marker-icon.png', './lib/images/marker-icon-2x.png', './lib/images/marker-shadow.png'];
 const PROPIOS = ['./plantadora.html', './manifest.webmanifest', './icono-192.png', './icono-512.png', './icono-mascara.png'];
 
 self.addEventListener('install', (e) => {
@@ -19,14 +18,15 @@ self.addEventListener('install', (e) => {
     c.addAll(PROPIOS),
     // Si no se pueden guardar las librerías, la instalación falla y se reintenta en la próxima visita con red:
     // sin ellas la app no arrancaría en el campo.
-    ...LIBRERIAS.map((u) => fetch(u, { mode: 'cors' }).then((r) => { if (!r.ok) throw new Error(u); return c.put(u, r); })),
+    c.addAll(LIBRERIAS),
   ])));
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && !k.startsWith('plantadora-teselas')).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
-const guardar = (r, resp) => { if (resp && (resp.ok || resp.type === 'opaque')) { const copia = resp.clone(); caches.open(CACHE).then((c) => c.put(r, copia)); } return resp; };
+// Nunca se guardan respuestas opacas: no se sabe qué traen ni si son un error.
+const guardar = (r, resp) => { if (resp && resp.ok) { const copia = resp.clone(); caches.open(CACHE).then((c) => c.put(r, copia)); } return resp; };
 self.addEventListener('fetch', (e) => {
   const r = e.request;
   if (r.method !== 'GET') return;
@@ -43,10 +43,5 @@ self.addEventListener('fetch', (e) => {
       if (!primero) red.catch(() => {});
       return primero && primero.ok ? primero : copia;
     })());
-  } else if (r.url.startsWith(CDN)) {
-    e.respondWith(caches.match(r, { ignoreVary: true }).then((x) => {
-      const red = fetch(r).then((resp) => guardar(r, resp)).catch(() => null);
-      return x || red.then((resp) => resp || Response.error());
-    }));
   }
 });
