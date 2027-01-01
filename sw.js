@@ -7,11 +7,11 @@
    - Mapas, SIGPAC, Catastro y terreno: no se guardan (pesan mucho y cambian); sin red no se ven. La excepción es la
      ortofoto de un campo cuando se pide con «Guardar mapa de este campo»: la guarda la página en su propia caché
      (plantadora-teselas-…), que aquí no se toca ni se borra al actualizar. */
-const VERSION = '2026.12.09';  // la misma que en plantadora.html (prueba_rend.mjs falla si difieren); cambiarla en cada publicación
+const VERSION = '2026.12.31';  // la misma que en plantadora.html (prueba_rend.mjs falla si difieren); cambiarla en cada publicación
 const CACHE = 'plantadora-' + VERSION;
 const LIBRERIAS = ['./lib/leaflet.min.css', './lib/leaflet.min.js', './lib/turf.min.js', './lib/images/layers.png', './lib/images/layers-2x.png',
   './lib/images/marker-icon.png', './lib/images/marker-icon-2x.png', './lib/images/marker-shadow.png'];
-const PROPIOS = ['./plantadora.html', './manifest.webmanifest', './icono-192.png', './icono-512.png', './icono-mascara.png'];
+const PROPIOS = ['./plantadora.html', './manifest.webmanifest', './icono-192.png', './icono-512.png', './icono-mascara.png', './logo-agroalmabe.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all([

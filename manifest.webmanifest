@@ -1,6 +1,6 @@
 {
-  "name": "Plantadora de Campo",
-  "short_name": "Plantadora",
+  "name": "Diseñador de Plantaciones AgroAlmabe.System",
+  "short_name": "AgroAlmabe",
   "description": "Diseño de plantación y carpeta AgGPS para el USB de la plantadora.",
   "lang": "es",
   "start_url": "./plantadora.html",
