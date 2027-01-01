@@ -284,7 +284,9 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
 .sp-luces i { width: 12px; height: 12px; border-radius: 50%; background: #9aa3ad; box-shadow: inset 0 0 0 2px #5b6570; flex: none; }
 .sp-luces i.v { background: #3fe04a; box-shadow: 0 0 6px #3fe04a; }
 .sp-vista { position: relative; height: min(58vh, 560px); min-height: 260px; background: #27323d; overflow: hidden; }
-.sp-vista canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sp-vista canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.sp-recinto { font-weight: 700; }
+.sp-recinto select { border: 2px solid #c3e61c; font-weight: 700; }
 .sp-datos { position: absolute; top: 6px; left: 10px; display: flex; gap: 22px; font-size: 0.72rem; color: #ff9ec4; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .sp-datos b { display: block; font-size: 1.05rem; color: #fff; }
 .sp-lado { background: #3a4350; padding: 8px; display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; }
@@ -335,7 +337,7 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
   <div class="sp-marco">
     <div class="sp-cab">
       <b id="spTitulo">Así se verá en la pantalla del tractor</b>
-      <label>Campo de la pantalla<select id="spParte"></select></label>
+      <label class="sp-recinto">Recinto<select id="spParte"></select></label>
       <button id="spCerrar" type="button">Cerrar</button>
     </div>
     <div class="sp-pant">
@@ -361,8 +363,10 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
       <label>Ritmo<select id="spRitmo"><option value="1">Real (1,8 km/h)</option><option value="10">10 veces más rápido</option><option value="40" selected>40 veces más rápido</option><option value="200">200 veces más rápido</option></select></label>
       <button id="spAnt" type="button">◀ Línea anterior</button>
       <button id="spSigLinea" type="button">Línea siguiente ▶</button>
-      <button id="spMenos" type="button" aria-label="Alejar">−</button>
-      <button id="spMas" type="button" aria-label="Acercar">+</button>
+      <button id="spMenos" type="button">− Alejar</button>
+      <button id="spMas" type="button">+ Acercar</button>
+      <button id="spTodo" type="button">Ver todo</button>
+      <button id="spSeguir" type="button" disabled>Seguir al tractor</button>
       <button id="spGiro" type="button">Norte arriba</button>
       <button id="spInicio" type="button">Al principio</button>
     </div>
@@ -694,7 +698,7 @@ const Nucleo = (function () {
   'use strict';
   /* Versión de la app: la misma aquí y en sw.js (prueba_rend.mjs falla si difieren). Se ve en el pie y va en el
      .json del diseño que se escribe en el USB. Cambiarla en los dos sitios en cada publicación. */
-  const VERSION = '2027.01.01';
+  const VERSION = '2027.01.02';
   const RAD = Math.PI / 180;
   const A_GRS80 = 6378137, F_GRS80 = 1 / 298.257222101, E2 = F_GRS80 * (2 - F_GRS80);
 
@@ -7335,9 +7339,11 @@ function abrirPlano() {
 /* Recrea la pantalla de trabajo al plantar con lo mismo que va al USB (Nucleo.pantallaDe): líneas de guiado
    paralelas a la AB con su etiqueta (L…, AB, R…; la activa en rojo), transversales, linde, líneas de referencia,
    lo ya plantado en bandas y la flecha del tractor, que recorre el campo línea a línea dando una salida por planta. */
-const sim = { x: null, parte: null, s: 0, anda: false, z: 3, norte: false, t: 0, cuadro: 0 };
+const sim = { x: null, parte: null, s: 0, anda: false, z: 3, norte: false, t: 0, cuadro: 0, libre: null };
+/* sim.libre: cámara suelta del tractor (al arrastrar, al pellizcar o con «Ver todo»): { u, v: centro en metros del campo,
+   sen: sentido que queda arriba, esc: píxeles por metro si no es un escalón de SP_ZOOM, todo: anillos que se encajan }. */
 const SP_VEL = 0.5;  // m/s: 1,8 km/h, la velocidad de plantar
-const SP_ZOOM = [1.5, 2.5, 4, 6, 9, 14, 22, 34];  // píxeles por metro
+const SP_ZOOM = [0.15, 0.25, 0.4, 0.6, 1, 1.5, 2.5, 4, 6, 9, 14, 22, 34];  // píxeles por metro
 const SP_LUCES = 21;
 function abrirPantalla() {
   const r = estado.resultado;
@@ -7361,13 +7367,15 @@ function cerrarPantalla() {
 }
 function spElegir(i) {
   const p = sim.parte = sim.x.partes[i];
-  $('spParte').value = i; sim.s = 0; sim.anda = false;
+  $('spParte').value = i; sim.s = 0; sim.anda = false; sim.libre = null;
   // De partida, que quepan unas diez líneas de guiado a lo ancho
   const ideal = ($('spLienzo').clientWidth || 600) / (10 * p.calle);
   sim.z = SP_ZOOM.reduce((m, z, k) => (Math.abs(z - ideal) < Math.abs(SP_ZOOM[m] - ideal) ? k : m), 0);
   $('spAncho').textContent = fmt(p.calle, 2) + ' m';
   $('spNota').textContent = 'Recreación de la pantalla de trabajo al plantar, hecha con lo mismo que va al USB: las líneas de guiado paralelas a la AB con su etiqueta (la activa, en rojo), las transversales, lo ya plantado y la flecha del tractor. '
-    + 'El color de la linde y de las líneas de referencia depende de cómo esté configurada cada pantalla.'
+    + 'El color de la linde y de las líneas de referencia depende de cómo esté configurada cada pantalla. '
+    + 'Para moverte: arrastra el dibujo; acerca o aleja con los botones, la rueda del ratón o dos dedos; «Ver todo» enseña el campo entero'
+    + (p.lindes.length > 1 ? ' y, tocando un recinto, se encuadra ese' : '') + '; «Seguir al tractor» vuelve a la vista de trabajo.'
     + (p.desvio > 0.03 ? ' OJO: hay plantas a ' + fmt(p.desvio * 100, 0) + ' cm de su línea de guiado; la pantalla traza las paralelas a calle entera desde la AB.' : '');
   spPintar();
 }
@@ -7388,6 +7396,45 @@ function spMarcha(si) {
   spPintar();
   if (si && !sim.cuadro) sim.cuadro = requestAnimationFrame(spCuadro);
 }
+// De (u, v) a la pantalla a 1 píxel por metro. «Vehículo arriba»: el sentido `sen` mira hacia arriba; «Norte arriba»: el norte.
+// Las dos matrices son su propia inversa, así que también pasan de píxeles a metros.
+function spMatriz(sen) { const p = sim.parte, co = Math.cos(p.rumbo), si = Math.sin(p.rumbo); return sim.norte ? [co, si, si, -co] : [sen, 0, 0, -sen]; }
+function spEscala() { return sim.libre && sim.libre.esc ? sim.libre.esc : SP_ZOOM[sim.z]; }
+// Dónde mira la cámara: sigue al tractor (un poco por debajo del centro) o está suelta (sim.libre).
+function spCamara(e) {
+  const cv = $('spLienzo'), W = cv.clientWidth, H = cv.clientHeight, L = sim.libre;
+  return { W, H, esc: spEscala(), m1: spMatriz(L ? L.sen : e.sentido), cu: L ? L.u : e.u, cv: L ? L.v : e.v, cx: W / 2, cy: L ? H / 2 : H * 0.6 };
+}
+// Suelta la cámara del tractor sin que el dibujo dé un salto.
+function spSoltar() {
+  if (sim.libre || !sim.parte) return;
+  const e = Nucleo.pantallaEn(sim.parte, sim.s), c = spCamara(e), dy = -0.1 * c.H / c.esc;
+  sim.libre = { u: e.u + c.m1[1] * dy, v: e.v + c.m1[3] * dy, sen: e.sentido, esc: 0, todo: null };
+}
+// Cámara suelta que enseña enteros los anillos que se le pasan (en u, v).
+function spEncajar(anillos) {
+  if (!sim.parte) return;
+  const cv = $('spLienzo'), W = cv.clientWidth || 600, H = cv.clientHeight || 400, m = spMatriz(1);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const a of anillos) for (const q of a) { const x = q[0] * m[0] + q[1] * m[1], y = q[0] * m[2] + q[1] * m[3]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (!(x1 >= x0)) return;
+  const xc = (x0 + x1) / 2, yc = (y0 + y1) / 2, tope = SP_ZOOM[SP_ZOOM.length - 1];
+  const esc = Math.max(SP_ZOOM[0], Math.min(tope, (W - 60) / Math.max(1, x1 - x0), (H - 90) / Math.max(1, y1 - y0)));
+  sim.libre = { u: xc * m[0] + yc * m[1], v: xc * m[2] + yc * m[3], sen: 1, esc, todo: anillos };
+  spPintar();
+}
+function spVerTodo() { const p = sim.parte; if (p) spEncajar(p.lindes.length ? p.lindes : [[[p.caja[0], p.caja[1]], [p.caja[2], p.caja[3]]]]); }
+// Un escalón más cerca (1) o más lejos (-1); desde una escala suelta, al escalón siguiente en ese sentido.
+function spZoom(d) {
+  const L = sim.libre, fin = SP_ZOOM.length - 1;
+  if (L && L.esc) {
+    let k = d > 0 ? SP_ZOOM.findIndex((z) => z > L.esc * 1.05) : fin - [...SP_ZOOM].reverse().findIndex((z) => z < L.esc / 1.05);
+    if (k < 0) k = fin;
+    if (k > fin) k = 0;
+    sim.z = k; L.esc = 0; L.todo = null;
+  } else sim.z = Math.max(0, Math.min(fin, sim.z + d));
+  spPintar();
+}
 function spPintar() {
   const p = sim.parte;
   if (!p) return;
@@ -7396,11 +7443,10 @@ function spPintar() {
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const esc = SP_ZOOM[sim.z], cx = W / 2, cy = H * 0.6, co = Math.cos(p.rumbo), si = Math.sin(p.rumbo);
-  // De (u, v) a la pantalla. «Vehículo arriba»: el sentido de marcha mira hacia arriba; «Norte arriba»: el norte.
-  const m = sim.norte ? [co * esc, si * esc, si * esc, -co * esc] : [e.sentido * esc, 0, 0, -e.sentido * esc];
-  const X = (u, v) => cx + (u - e.u) * m[0] + (v - e.v) * m[1], Y = (u, v) => cy + (u - e.u) * m[2] + (v - e.v) * m[3];
-  const R = Math.hypot(W, H) / esc, vMin = e.v - R, vMax = e.v + R, uMin = e.u - R, uMax = e.u + R;
+  const cam = spCamara(e), esc = cam.esc, cx = cam.cx, cy = cam.cy, cu = cam.cu, cw = cam.cv, co = Math.cos(p.rumbo), si = Math.sin(p.rumbo);
+  const m = cam.m1.map((x) => x * esc);
+  const X = (u, v) => cx + (u - cu) * m[0] + (v - cw) * m[1], Y = (u, v) => cy + (u - cu) * m[2] + (v - cw) * m[3];
+  const R = Math.hypot(W, H) / esc, vMin = cw - R, vMax = cw + R, uMin = cu - R, uMax = cu + R;
   const corte = (a, x) => { let lo = 0, hi = a.length; while (lo < hi) { const k = (lo + hi) >> 1; if (a[k] < x) lo = k + 1; else hi = k; } return lo; };
   const camino = (seg) => seg.forEach((q, i) => (i ? g.lineTo(X(q[0], q[1]), Y(q[0], q[1])) : g.moveTo(X(q[0], q[1]), Y(q[0], q[1]))));
   g.fillStyle = '#27323d'; g.fillRect(0, 0, W, H);
@@ -7448,7 +7494,7 @@ function spPintar() {
   }
   // 6. El tractor: la barra del apero y la flecha verde
   const f = Math.max(0.8, Math.min(1.4, esc / 8)), ap = Math.max(26, p.calle * 0.62 * esc);
-  g.save(); g.translate(cx, cy); g.rotate(Math.atan2(m[1] * e.sentido, -m[3] * e.sentido));
+  g.save(); g.translate(X(e.u, e.v), Y(e.u, e.v)); g.rotate(Math.atan2(m[1] * e.sentido, -m[3] * e.sentido));
   g.fillStyle = '#5d7186'; g.strokeStyle = '#141a20'; g.lineWidth = 1.5; g.fillRect(-ap / 2, 5 * f, ap, 8 * f); g.strokeRect(-ap / 2, 5 * f, ap, 8 * f);
   g.fillStyle = '#35d941'; g.beginPath(); g.moveTo(0, -30 * f); g.lineTo(-17 * f, 4 * f); g.lineTo(0, -3 * f); g.closePath(); g.fill();
   g.fillStyle = '#1f9f2b'; g.beginPath(); g.moveTo(0, -30 * f); g.lineTo(17 * f, 4 * f); g.lineTo(0, -3 * f); g.closePath(); g.fill();
@@ -7459,7 +7505,7 @@ function spPintar() {
   const etiqueta = (k, activa) => {
     const u = k * p.calle;
     let v;
-    if (abajo) v = e.v + (H - 14 - cy - (u - e.u) * m[2]) / m[3]; else v = e.v + (24 - cx - (u - e.u) * m[0]) / m[1];
+    if (abajo) v = cw + (H - 14 - cy - (u - cu) * m[2]) / m[3]; else v = cw + (24 - cx - (u - cu) * m[0]) / m[1];
     const x = X(u, v), y = Y(u, v);
     if (!(x > 16 && x < W - 16 && y > 44 && y < H - 6)) return;
     const txt = k === 0 ? 'AB' : (k > 0 ? 'R' : 'L') + Math.abs(k), w = g.measureText(txt).width + 8;
@@ -7488,7 +7534,8 @@ function spPintar() {
   $('spAvance').style.width = (p.total ? 100 * e.hechas / p.total : 0).toFixed(1) + '%';
   $('spMarcha').textContent = sim.anda ? '⏸ Parar' : e.fin ? '↺ Otra vez' : '▶ Plantar';
   $('spGiro').textContent = sim.norte ? 'Vehículo arriba' : 'Norte arriba';
-  $('spMenos').disabled = sim.z === 0; $('spMas').disabled = sim.z === SP_ZOOM.length - 1;
+  $('spMenos').disabled = esc <= SP_ZOOM[0] * 1.001; $('spMas').disabled = esc >= SP_ZOOM[SP_ZOOM.length - 1] * 0.999;
+  $('spSeguir').disabled = !sim.libre;
 }
 function spLinea(salto) {
   const p = sim.parte;
@@ -7502,11 +7549,69 @@ $('spParte').onchange = () => spElegir(+$('spParte').value);
 $('spMarcha').onclick = () => spMarcha(!sim.anda);
 $('spAnt').onclick = () => spLinea(-1);
 $('spSigLinea').onclick = () => spLinea(1);
-$('spMenos').onclick = () => { sim.z = Math.max(0, sim.z - 1); spPintar(); };
-$('spMas').onclick = () => { sim.z = Math.min(SP_ZOOM.length - 1, sim.z + 1); spPintar(); };
-$('spGiro').onclick = () => { sim.norte = !sim.norte; spPintar(); };
+$('spMenos').onclick = () => spZoom(-1);
+$('spMas').onclick = () => spZoom(1);
+$('spTodo').onclick = spVerTodo;
+$('spSeguir').onclick = () => { sim.libre = null; spPintar(); };
+// Lo encajado («Ver todo» o un recinto) se vuelve a encajar si cambia la orientación o el tamaño de la ventana.
+function spRehacer() { if (sim.libre && sim.libre.todo) spEncajar(sim.libre.todo); else spPintar(); }
+$('spGiro').onclick = () => { sim.norte = !sim.norte; spRehacer(); };
+/* Con el dedo o el ratón sobre el dibujo: arrastrar lo mueve, dos dedos o la rueda acercan y alejan, y un toque
+   sobre un recinto (si el campo de la pantalla lleva varios) lo encuadra. */
+{
+  const cv = $('spLienzo'), dedos = new Map();
+  let gesto = null, rueda = 0;
+  const sep = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  cv.addEventListener('pointerdown', (ev) => {
+    if (!sim.parte) return;
+    try { cv.setPointerCapture(ev.pointerId); } catch (err) { /* puntero que no se deja capturar */ }
+    dedos.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    if (dedos.size === 1) gesto = { x: ev.clientX, y: ev.clientY, movido: false, d0: 0, esc0: 0 };
+    else if (dedos.size === 2 && gesto) { gesto.d0 = sep(); gesto.esc0 = spEscala(); gesto.movido = true; }
+  });
+  cv.addEventListener('pointermove', (ev) => {
+    const ant = dedos.get(ev.pointerId);
+    if (!ant || !gesto || !sim.parte) return;
+    dedos.set(ev.pointerId, [ev.clientX, ev.clientY]);
+    if (dedos.size === 2) {
+      if (!(gesto.d0 > 0)) return;
+      spSoltar();
+      sim.libre.esc = Math.max(SP_ZOOM[0], Math.min(SP_ZOOM[SP_ZOOM.length - 1], gesto.esc0 * sep() / gesto.d0)); sim.libre.todo = null;
+      return spPintar();
+    }
+    if (dedos.size !== 1) return;
+    if (!gesto.movido && Math.hypot(ev.clientX - gesto.x, ev.clientY - gesto.y) < 6) return;
+    gesto.movido = true; spSoltar();
+    const esc = spEscala(), m = spMatriz(sim.libre.sen), dx = (ev.clientX - ant[0]) / esc, dy = (ev.clientY - ant[1]) / esc;
+    sim.libre.u -= dx * m[0] + dy * m[1]; sim.libre.v -= dx * m[2] + dy * m[3]; sim.libre.todo = null;
+    spPintar();
+  });
+  const soltar = (ev) => {
+    if (!dedos.delete(ev.pointerId)) return;
+    if (dedos.size) { if (gesto) gesto.d0 = 0; return; }
+    const g = gesto; gesto = null;
+    const p = sim.parte;
+    if (!g || g.movido || ev.type !== 'pointerup' || !p || p.lindes.length < 2) return;
+    // Un toque: el recinto que hay debajo, si lo hay, se encuadra
+    const c = spCamara(Nucleo.pantallaEn(p, sim.s)), caja = cv.getBoundingClientRect();
+    const px = (ev.clientX - caja.left - c.cx) / c.esc, py = (ev.clientY - caja.top - c.cy) / c.esc;
+    const u = c.cu + px * c.m1[0] + py * c.m1[1], v = c.cv + px * c.m1[2] + py * c.m1[3];
+    const dentro = (a) => { let si = false; for (let i = 0, j = a.length - 1; i < a.length; j = i++) if ((a[i][1] > v) !== (a[j][1] > v) && u < (a[j][0] - a[i][0]) * (v - a[i][1]) / (a[j][1] - a[i][1]) + a[i][0]) si = !si; return si; };
+    const anillo = p.lindes.find(dentro);
+    if (anillo) spEncajar([anillo]);
+  };
+  cv.addEventListener('pointerup', soltar);
+  cv.addEventListener('pointercancel', soltar);
+  cv.addEventListener('wheel', (ev) => {
+    if (!sim.parte) return;
+    ev.preventDefault();
+    const ahora = performance.now();
+    if (ahora - rueda < 90 || !ev.deltaY) return;
+    rueda = ahora; spZoom(ev.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+}
 $('spInicio').onclick = () => { sim.s = 0; sim.anda = false; spPintar(); };
-window.addEventListener('resize', () => { if (!$('simPantalla').hidden) spPintar(); });
+window.addEventListener('resize', () => { if (!$('simPantalla').hidden) spRehacer(); });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('simPantalla').hidden) cerrarPantalla(); });
 
 $('bPlano').onclick = abrirPlano;
