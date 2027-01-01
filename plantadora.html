@@ -168,6 +168,8 @@ body.mapa-grande #calculando { right: auto; left: 10px; }
 .etiqueta-ab { background: #b3261e; color: #fff; font-weight: 700; border-radius: 50%; width: 26px; height: 26px;
   display: grid; place-items: center; border: 2px solid #fff; font-size: 14px; }
 details summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+#creditos[hidden] { display: none; }
+button.enlace { min-height: 0; padding: 6px 0; border: 0; background: none; color: inherit; font-size: inherit; text-decoration: underline; cursor: pointer; }
 details summary::before { content: '▸'; flex: 0 0 auto; width: 1.3em; font-size: 1.25em; line-height: 1; color: var(--accent); }
 details[open] > summary::before { content: '▾'; }
 details ol { margin: 6px 0 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; font-size: 0.92rem; }
@@ -382,6 +384,11 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
       <label>Finca<input id="finca" maxlength="30" autocomplete="off"></label>
     </div>
     <label>Campo<input id="campo" maxlength="30" autocomplete="off"></label>
+    <div class="botones">
+      <button id="bProyectos" type="button">Proyectos guardados</button>
+      <label class="boton" for="fLista" style="flex-direction:row;align-items:center;color:var(--accent);font-size:0.95rem">Abrir de un archivo</label>
+    </div>
+    <p class="nota" style="margin:0">Lo que guardas con «Guardar proyecto» (paso 6) se queda en esta tablet: otro día lo abres en «Proyectos guardados». Para pasarlo a otro aparato o tener una copia, usa «Guardar todos en un archivo» (paso 7).</p>
     <div class="botones">
       <button id="bLeerUsb" class="principal" type="button">Leer el USB</button>
       <label class="boton" for="fLeerZip" style="flex-direction:row;align-items:center;color:var(--accent);font-size:0.95rem">…o un .zip</label>
@@ -606,13 +613,14 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
       </div>
     </details>
     <div class="botones">
-      <button id="bGuardarCampo" class="principal" type="button" disabled>Guardar campo en la lista</button>
+      <button id="bGuardarCampo" class="principal" type="button" disabled>Guardar proyecto</button>
       <button id="bNuevo" type="button">Campo nuevo</button>
     </div>
     <div class="botones">
       <button id="bPlano" type="button">Plano de la plantación</button>
       <label class="check"><input id="chkPlanoOrto" type="checkbox" checked>Con la ortofoto de fondo</label>
     </div>
+    <label class="check"><input id="chkPlanoTecnico" type="checkbox">Estilo profesional: sobrio, con cajetín y sin los colores del logo</label>
     <label>Qué sale en el plano<select id="planoQue"><option value="todo">Toda la plantación</option><option value="vista">Lo que se ve en el mapa</option></select></label>
     <div class="fila">
       <label>Escala<select id="planoEscala"><option value="0">La que mejor encaje</option></select></label>
@@ -635,10 +643,10 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
     <div id="lista"><p class="nota">Ningún campo guardado.</p></div>
     <p class="nota" id="notaLevantada"><b>Las transversales van de linde a linde</b>, sin cortarse en las cabeceras, los partidores ni las zonas sin plantar: así en las puntas nunca falta la línea. A cambio, <b>fuera de las filas la plantadora va levantada</b>, o planta donde no toca. La linde, la zona que se planta, los partidores y las zonas sin plantar van además como líneas de referencia (tipo <code>Fence</code>): en la pantalla, la «Salida remota» activada en <code>Line</code> y desactivada en <code>Fence</code>.</p>
     <p class="nota">La lista va por cliente, finca y campo. Marca «Al USB» en los campos que quieras llevar, o la casilla de la finca para todos los suyos de una vez; «Ver la finca en el mapa» enseña juntas todas sus lindes.</p>
-    <p class="nota">La lista se guarda en este navegador y en este aparato: no pasa sola a otra tablet ni sobrevive a «Borrar datos» de Chrome. Para llevarla a otro sitio o guardar una copia, usa «Copia de la lista».</p>
+    <p class="nota">Los proyectos se guardan en este navegador y en este aparato: siguen ahí otro día, pero no pasan solos a otra tablet ni sobreviven a «Borrar datos» de Chrome. Para llevarlos a otro sitio o tener una copia, usa «Guardar todos en un archivo»; en el otro aparato, «Abrir de un archivo».</p>
     <div class="botones">
-      <button id="bCopiaLista" type="button">Copia de la lista</button>
-      <label class="boton" for="fLista" style="flex-direction:row;align-items:center;color:var(--accent);font-size:0.95rem">Recuperar copia</label>
+      <button id="bCopiaLista" type="button">Guardar todos en un archivo</button>
+      <label class="boton" for="fLista" style="flex-direction:row;align-items:center;color:var(--accent);font-size:0.95rem">Abrir de un archivo</label>
       <input id="fLista" type="file" accept=".json,application/json" hidden>
     </div>
     <div class="botones">
@@ -664,19 +672,19 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
       <div class="botones"><button id="bZip" type="button">Descargar .zip</button></div>
     </details>
   </section>
-  <details id="creditos">
+  <details id="creditos" hidden>
     <summary>Licencias, créditos y aviso</summary>
     <div class="nota" style="display:flex;flex-direction:column;gap:8px;padding-top:6px">
       <p style="margin:0"><b>Aviso.</b> El diseño es una propuesta de cálculo: compruébalo en el campo (linde, rumbo y un par de filas) antes de plantar. Los datos de SIGPAC, Catastro y el terreno son de terceros y pueden no coincidir con la realidad. El GPS de la tablet orienta, no sirve para replantear.</p>
       <p style="margin:0"><b>Marcas.</b> Genera archivos compatibles con pantallas Trimble® (formato AgGPS / Farm Works). Trimble, AgGPS y Farm Works son marcas de Trimble Inc. Este producto no está afiliado, patrocinado ni aprobado por Trimble.</p>
       <p style="margin:0"><b>Datos.</b> Ortofoto PNOA, mapa MTN, IGN Base, MDT05 (pendientes: obra derivada) y CartoCiudad: CC-BY 4.0 <a href="https://www.scne.es" target="_blank" rel="noopener">scne.es</a>. Recintos SIGPAC: CC BY 4.0 Fondo Español de Garantía Agraria (FEGA). Parcelas: © Dirección General del Catastro.</p>
-      <p style="margin:0"><b>Privacidad.</b> Los campos se guardan solo en esta tablet, sin cifrar; «Copia de la lista» los saca a «Descargas», también sin cifrar. La posición GPS no sale de la tablet, salvo al pulsar «Recinto SIGPAC donde estoy», que envía tu posición a SIGPAC (FEGA) para buscar el recinto. Para pintar el mapa y buscar recintos, la tablet pide datos de la zona que miras a IGN, FEGA, Catastro y CartoCiudad. Si eliges la capa «Satélite Google», las imágenes de esa zona se piden a Google.</p>
+      <p style="margin:0"><b>Privacidad.</b> Los campos se guardan solo en esta tablet, sin cifrar; «Guardar todos en un archivo» los saca a «Descargas», también sin cifrar. La posición GPS no sale de la tablet, salvo al pulsar «Recinto SIGPAC donde estoy», que envía tu posición a SIGPAC (FEGA) para buscar el recinto. Para pintar el mapa y buscar recintos, la tablet pide datos de la zona que miras a IGN, FEGA, Catastro y CartoCiudad. Si eliges la capa «Satélite Google», las imágenes de esa zona se piden a Google.</p>
       <div class="botones"><button id="bBorrarTodo" class="peligro" type="button">Borrar todos los datos de esta tablet</button></div>
       <p style="margin:0"><b>Leaflet 1.9.4</b> — BSD 2-Clause. Copyright (c) 2010-2023, Volodymyr Agafonkin. Copyright (c) 2010-2011, CloudMade. Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met: 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer. 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</p>
       <p style="margin:0"><b>Turf 6.5.0</b> — MIT. Copyright (c) 2019 Morgan Herlocker. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
     </div>
   </details>
-  <p class="nota" id="version"></p>
+  <p class="nota" style="margin:0"><span id="version"></span> · <button id="bCreditos" type="button" class="enlace">Créditos y aviso legal</button></p>
 </aside>
 
 <script id="nucleo">
@@ -686,7 +694,7 @@ const Nucleo = (function () {
   'use strict';
   /* Versión de la app: la misma aquí y en sw.js (prueba_rend.mjs falla si difieren). Se ve en el pie y va en el
      .json del diseño que se escribe en el USB. Cambiarla en los dos sitios en cada publicación. */
-  const VERSION = '2026.12.31';
+  const VERSION = '2027.01.01';
   const RAD = Math.PI / 180;
   const A_GRS80 = 6378137, F_GRS80 = 1 / 298.257222101, E2 = F_GRS80 * (2 - F_GRS80);
 
@@ -3868,13 +3876,16 @@ const Nucleo = (function () {
      Opciones: m.vertical (hoja vertical), m.escala (denominador fijo; sin él, la que mejor encaje), m.encuadre (polígonos
      de un recinto: se encuadra solo eso), m.marco ([[oeste, sur], [este, norte]]: sale justo esa ventana) y m.fichas (las
      fichas que se ponen en vez de las de los grupos).
+     m.estilo = 'tecnico': el mismo plano en versión sobria, de proyecto: hoja blanca con marco y cajetín (logo, título,
+     escala, fecha), tablas en vez de tarjetas de colores y líneas en negro, gris y verde oscuro (o blanco y amarillo
+     sobre la ortofoto). Sin él, el de presentación, con los colores del logo.
      m = {titulo, subtitulo, fecha, logo (URL), orto, lineas: nombre de las líneas en la leyenda,
           grupos: [{nombre, poligonos, filas: [[[lon, lat]...]...], neto: [anillos], partidores: [{seg, ancho}], datos: [[rótulo, valor]...]}],
           zonas: [{anillo, nombre}], puntos: [{nombre, p}], cifras: [[cifra, rótulo]...] (cuatro)}. */
   const PLANO_ESCALAS = [250, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 25000, 50000];
   const PLANO_COLOR = { negro: '#0b0b0b', azul: '#1a6fe8', cian: '#19c8ea', verde: '#3fbf3a', lima: '#c3e61c' };
   function planoHtml(m) {
-    const K = PLANO_COLOR, vertical = !!m.vertical, W = vertical ? 297 : 420, H = vertical ? 420 : 297, orto = !!m.orto;
+    const K = PLANO_COLOR, vertical = !!m.vertical, W = vertical ? 297 : 420, H = vertical ? 420 : 297, orto = !!m.orto, tec = m.estilo === 'tecnico';
     const caja = vertical ? { x: 10, y: 40, w: 277, h: 252 } : { x: 10, y: 40, w: 290, h: 247 };
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const n2 = (v) => (Math.round(v * 100) / 100).toString();
@@ -3901,11 +3912,13 @@ const Nucleo = (function () {
     const Pm = (q) => [ox + (q[0] - cx) * k, oy - (q[1] - cy) * k], P = (p) => Pm(pl.a(p));
     const ruta = (pts, cerrada) => 'M' + pts.map((p) => P(p).map(n2).join(' ')).join('L') + (cerrada ? 'Z' : '');
     const halo = orto ? ' paint-order="stroke" stroke="#000" stroke-width="0.8" fill="#fff"' : ' paint-order="stroke" stroke="#fff" stroke-width="0.8" fill="#111"';
-    const C = orto ? { fila: K.lima, linde: K.cian, neto: '#ffffff', partidor: K.azul, zona: '#ffffff', punto: K.cian }
+    const C = tec ? (orto ? { fila: '#ffffff', linde: '#ffd21f', neto: '#ffffff', partidor: '#ff9a2e', zona: '#ffffff', punto: '#ffd21f' }
+        : { fila: '#3c6e3c', linde: '#111111', neto: '#555555', partidor: '#9aa0a6', zona: '#555555', punto: '#111111' })
+      : orto ? { fila: K.lima, linde: K.cian, neto: '#ffffff', partidor: K.azul, zona: '#ffffff', punto: K.cian }
       : { fila: K.verde, linde: K.azul, neto: K.azul, partidor: K.cian, zona: '#555555', punto: K.azul };
     let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + 'mm" height="' + H + 'mm" viewBox="0 0 ' + W + ' ' + H + '">'
-      + '<defs><clipPath id="cMapa"><rect x="' + caja.x + '" y="' + caja.y + '" width="' + caja.w + '" height="' + caja.h + '" rx="4"/></clipPath></defs>'
-      + '<rect x="' + caja.x + '" y="' + caja.y + '" width="' + caja.w + '" height="' + caja.h + '" rx="4" fill="' + (orto ? '#1c1f1c' : '#f3f6f9') + '"/><g clip-path="url(#cMapa)">';
+      + '<defs><clipPath id="cMapa"><rect x="' + caja.x + '" y="' + caja.y + '" width="' + caja.w + '" height="' + caja.h + '" rx="' + (tec ? 0 : 4) + '"/></clipPath></defs>'
+      + '<rect x="' + caja.x + '" y="' + caja.y + '" width="' + caja.w + '" height="' + caja.h + '" rx="' + (tec ? 0 : 4) + '" fill="' + (orto ? '#1c1f1c' : tec ? '#ffffff' : '#f3f6f9') + '"/><g clip-path="url(#cMapa)">';
     if (orto) {
       // La ortofoto se pide en Mercator, que también lleva el norte arriba: la caja de la hoja, de esquina a esquina.
       const R = 6378137, aM = (p) => [R * p[0] * RAD, R * Math.log(Math.tan(Math.PI / 4 + p[1] * RAD / 2))];
@@ -3917,7 +3930,7 @@ const Nucleo = (function () {
     }
     for (const g of grupos) {
       const ext = g.poligonos.map((q) => q[0]);
-      if (!orto) svg += '<path d="' + g.poligonos.map((q) => q.map((a) => ruta(a, true)).join('')).join('') + '" fill="#eef8d6" fill-rule="evenodd"/>';
+      if (!orto) svg += '<path d="' + g.poligonos.map((q) => q.map((a) => ruta(a, true)).join('')).join('') + '" fill="' + (tec ? '#f4f5f0' : '#eef8d6') + '" fill-rule="evenodd"/>';
       for (const p of g.partidores || []) svg += '<path d="' + ruta(p.seg) + '" fill="none" stroke="' + C.partidor + '" stroke-opacity="0.55" stroke-width="' + n2(Math.max(0.6, (+p.ancho || 0) * k)) + '"/>';
       if (g.filas && g.filas.length) svg += '<path d="' + g.filas.map((f) => ruta(f)).join('') + '" fill="none" stroke="' + C.fila + '" stroke-width="' + (orto ? 0.2 : 0.22) + '"/>';
       if (g.neto && g.neto.length) svg += '<path d="' + g.neto.map((a) => ruta(a, true)).join('') + '" fill="none" stroke="' + C.neto + '" stroke-width="0.22" stroke-dasharray="1.6 1"/>';
@@ -3958,6 +3971,7 @@ const Nucleo = (function () {
       svg += '<text x="' + n2(cc[0]) + '" y="' + n2(cc[1]) + '" font-size="' + tamRot + '" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="' + (orto ? '#000' : '#fff') + '" stroke-width="' + n2(tamRot * 0.27) + '" fill="' + (orto ? '#fff' : K.negro) + '">' + esc(corto(x.nombre, 24)) + '</text>';
     }
     svg += '</g>';
+    if (tec) svg += '<rect x="' + caja.x + '" y="' + caja.y + '" width="' + caja.w + '" height="' + caja.h + '" fill="none" stroke="#111" stroke-width="0.3"/>';
     // norte y escala, sobre una placa blanca
     const metros = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].filter((v) => v * k <= 60).pop() || 5, wb = metros * k, bx = caja.x + 8, by = caja.y + caja.h - 21;
     svg += '<rect x="' + bx + '" y="' + by + '" width="' + n2(wb + 12) + '" height="15" rx="2" fill="#fff" fill-opacity="0.92"/><g transform="translate(' + (bx + 6) + ' ' + (by + 6.2) + ')">';
@@ -3974,27 +3988,44 @@ const Nucleo = (function () {
     const fichas = m.fichas && m.fichas.length ? m.fichas : grupos;
     const tarjeta = (c, i) => '<div style="flex:1 1 ' + (vertical ? '100%' : '44mm') + ';background:' + (i ? K.negro : degradado) + ';color:#fff;border-radius:3mm;padding:3mm 4mm"><div style="font-size:' + (vertical ? 8.5 : String(c[0]).length > 13 ? 4.8 : String(c[0]).length > 11 ? 5.4 : String(c[0]).length > 8 ? 7 : 8.5) + 'mm;font-weight:700;line-height:1.05;white-space:nowrap">' + esc(c[0])
       + '</div><div style="font-size:3mm;' + (i ? 'color:' + acentos[i] : 'opacity:.92') + '">' + esc(c[1]) + '</div></div>';
-    const ficha = (g) => '<div style="border:.3mm solid #d5dbe2;border-left:1.4mm solid ' + K.azul + ';border-radius:3mm;padding:2.6mm 4mm;margin-bottom:3mm"><div style="font-size:4.4mm;font-weight:700;color:' + K.azul + '">' + esc(g.nombre) + '</div><table style="font-size:3mm">'
+    const fichaTec = (g) => '<div style="border:.3mm solid #111;margin-bottom:3mm"><div style="background:#e9e9e9;border-bottom:.3mm solid #111;padding:1.2mm 3mm;font-size:3mm;font-weight:700;text-transform:uppercase;letter-spacing:.2mm">' + esc(g.nombre) + '</div><table style="font-size:3mm">'
+      + (g.datos || []).map((f) => '<tr style="border-top:.15mm solid #ccc"><td style="color:#444;padding:1mm 3mm">' + esc(f[0]) + '</td><td style="text-align:right;font-weight:600;padding:1mm 3mm">' + esc(f[1]) + '</td></tr>').join('') + '</table></div>';
+    const ficha = (g) => tec ? fichaTec(g) : '<div style="border:.3mm solid #d5dbe2;border-left:1.4mm solid ' + K.azul + ';border-radius:3mm;padding:2.6mm 4mm;margin-bottom:3mm"><div style="font-size:4.4mm;font-weight:700;color:' + K.azul + '">' + esc(g.nombre) + '</div><table style="font-size:3mm">'
       + (g.datos || []).map((f) => '<tr><td style="color:#555;padding-left:0">' + esc(f[0]) + '</td><td style="text-align:right;font-weight:600">' + esc(f[1]) + '</td></tr>').join('') + '</table></div>';
     // Tabla (muchos recintos): datos cortos (g.cortos) en un solo renglón, letra según cuántos son y, si aun así no
     // caben en la hoja, los que caben y un último renglón que dice cuántos faltan (antes se cortaban sin decir nada).
     const tabla = () => {
       const dat = (g) => g.cortos || g.datos || [], tope = vertical ? 24 : 36, n = fichas.length, f = n > 22 ? 2.2 : n > 14 ? 2.4 : 2.7, nw = fichas[0].cortos ? ';white-space:nowrap' : '';
       const ver = n > tope ? fichas.slice(0, tope - 1) : fichas;
-      return '<table style="font-size:' + f + 'mm;border:.3mm solid #d5dbe2"><tr style="background:' + K.negro + ';color:#fff"><th>Recinto</th>' + dat(fichas[0]).map((x) => '<th style="text-align:right' + nw + '">' + esc(x[0]) + '</th>').join('') + '</tr>'
-        + ver.map((g) => '<tr style="border-top:.15mm solid #d5dbe2"><td style="font-weight:700;color:' + K.azul + '">' + esc(corto(String(g.nombre).replace(/^Recinto /, ''), 26)) + '</td>' + dat(g).map((x) => '<td style="text-align:right' + nw + '">' + esc(x[1]) + '</td>').join('') + '</tr>').join('')
+      return '<table style="font-size:' + f + 'mm;border:.3mm solid ' + (tec ? '#111' : '#d5dbe2') + '"><tr style="background:' + (tec ? '#e9e9e9;color:#111' : K.negro + ';color:#fff') + '"><th>Recinto</th>' + dat(fichas[0]).map((x) => '<th style="text-align:right' + nw + '">' + esc(x[0]) + '</th>').join('') + '</tr>'
+        + ver.map((g) => '<tr style="border-top:.15mm solid #d5dbe2"><td style="font-weight:700;color:' + (tec ? '#111' : K.azul) + '">' + esc(corto(String(g.nombre).replace(/^Recinto /, ''), 26)) + '</td>' + dat(g).map((x) => '<td style="text-align:right' + nw + '">' + esc(x[1]) + '</td>').join('') + '</tr>').join('')
         + (n > tope ? '<tr style="border-top:.15mm solid #d5dbe2"><td colspan="' + (dat(fichas[0]).length + 1) + '" style="color:#555">… y ' + (n - tope + 1) + ' recintos más, que no caben en esta hoja.</td></tr>' : '') + '</table>';
     };
-    const muestra = (c, tt, raya) => '<div style="display:flex;align-items:center;gap:2.5mm;font-size:3mm;line-height:5.2mm"><span style="width:7mm;height:' + (raya ? '0' : '2.2mm') + ';border-radius:1mm;flex:0 0 auto;' + (raya ? 'border-top:.6mm dashed ' + c : 'background:' + c) + '"></span>' + esc(tt) + '</div>';
+    const muestra = (c, tt, raya) => '<div style="display:flex;align-items:center;gap:2.5mm;font-size:3mm;line-height:5.2mm"><span style="width:7mm;height:' + (raya ? '0' : '2.2mm') + ';border-radius:1mm;flex:0 0 auto;' + (tec && !raya ? 'outline:.15mm solid #777;' : '') + (raya ? 'border-top:.6mm dashed ' + c : 'background:' + c) + '"></span>' + esc(tt) + '</div>';
     const ley = [muestra(C.fila, m.lineas || 'Filas de plantación'), muestra(C.linde, 'Linde del recinto')];
-    if (grupos.some((g) => g.neto && g.neto.length)) ley.push(muestra(orto ? '#888' : K.azul, 'Zona que se planta', true));
+    if (grupos.some((g) => g.neto && g.neto.length)) ley.push(muestra(orto ? '#888' : C.neto, 'Zona que se planta', true));
     if (grupos.some((g) => g.partidores && g.partidores.length)) ley.push(muestra(C.partidor, 'Partidores'));
     if ((m.zonas || []).length) ley.push(muestra('#777', 'Zonas sin plantar'));
     if ((m.puntos || []).length) ley.push(muestra(C.punto, 'Puntos: pozo, arqueta…'));
-    const htmlCifras = (m.cifras || []).slice(0, 4).map(tarjeta).join('');
-    const htmlLeyenda = '<div style="border:.3mm solid #d5dbe2;border-radius:3mm;padding:2.6mm 4mm">' + ley.join('')
+    // Estilo de proyecto: las cifras en una tabla («Línea de plantación», no «de línea de plantación») y todo en cajas de línea fina.
+    const rotuloCifra = (t) => { t = String(t).replace(/^de /, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+    const htmlCifras = tec ? '<div style="width:100%;border:.3mm solid #111"><div style="background:#e9e9e9;border-bottom:.3mm solid #111;padding:1.2mm 3mm;font-size:2.6mm;font-weight:700;text-transform:uppercase;letter-spacing:.2mm">Datos de la plantación</div><table style="font-size:3.6mm">'
+        + (m.cifras || []).slice(0, 4).map((c) => '<tr style="border-top:.15mm solid #ccc"><td style="color:#444;padding:1.5mm 3mm">' + esc(rotuloCifra(c[1])) + '</td><td style="text-align:right;font-weight:700;padding:1.5mm 3mm;white-space:nowrap">' + esc(c[0]) + '</td></tr>').join('') + '</table></div>'
+      : (m.cifras || []).slice(0, 4).map(tarjeta).join('');
+    const htmlLeyenda = (tec ? '<div style="border:.3mm solid #111;padding:0 3mm 2mm"><div style="margin:0 -3mm 1.5mm;background:#e9e9e9;border-bottom:.3mm solid #111;padding:1.2mm 3mm;font-size:2.6mm;font-weight:700;text-transform:uppercase;letter-spacing:.2mm">Leyenda</div>' : '<div style="border:.3mm solid #d5dbe2;border-radius:3mm;padding:2.6mm 4mm">') + ley.join('')
       + '<div style="font-size:2.5mm;color:#666;margin-top:1.5mm">Escala 1:' + mil(escala) + ' en A3. Norte arriba. Medidas de los lados en metros.'
       + (noCabe ? ' A esta escala ' + queEs + ' no cabe en la hoja.' : '') + (marco ? ' Las cifras son las de toda la plantación.' : '') + '</div></div>';
+    // Cajetín del estilo de proyecto: marco de la hoja y, arriba, una franja con el logo, el título, la escala y la fecha.
+    const celda = (rot, val, ancho) => '<div style="flex:0 0 ' + ancho + 'mm;border-left:.3mm solid #111;padding:1.6mm 3mm;display:flex;flex-direction:column;justify-content:center"><div style="font-size:2.3mm;color:#555;text-transform:uppercase;letter-spacing:.2mm">' + esc(rot)
+      + '</div><div style="font-size:3.8mm;font-weight:600;white-space:nowrap">' + esc(val) + '</div></div>';
+    const cajetin = !tec ? '' : '<div class="c" style="left:5mm;top:5mm;width:' + (W - 10) + 'mm;height:' + (H - 10) + 'mm;border:.35mm solid #111"></div>'
+      + '<div class="c" style="left:10mm;top:9mm;width:' + (W - 20) + 'mm;height:22mm;border:.3mm solid #111;display:flex;align-items:stretch;background:#fff">'
+      + (m.logo ? '<div style="flex:0 0 auto;background:#000;display:flex;align-items:center"><img src="' + esc(m.logo) + '" alt="" style="height:21.4mm;display:block"></div>' : '')
+      + '<div style="flex:1;min-width:0;padding:1.6mm 4mm;display:flex;flex-direction:column;justify-content:center' + (m.logo ? ';border-left:.3mm solid #111' : '') + '"><div style="font-size:2.3mm;color:#555;text-transform:uppercase;letter-spacing:.2mm">Plano de plantación</div>'
+      + '<div style="font-weight:700;line-height:1.15;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:' + (String(m.titulo || '').length > (vertical ? 26 : 48) ? 4.4 : 6.4) + 'mm">' + esc(m.titulo || 'Plano de plantación') + '</div>'
+      + (m.subtitulo ? '<div style="font-size:3.2mm;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.subtitulo) + '</div>' : '') + '</div>'
+      + celda('Escala', '1:' + mil(escala), 30) + celda('Fecha', m.fecha || '', 30) + (vertical ? '' : celda('Hoja', 'A3 · norte arriba', 42)) + '</div>'
+      + '<div class="c" style="left:10mm;top:' + (H - 9.2) + 'mm;font-size:2.2mm;color:#666">Diseñador de Plantaciones AgroAlmabe.System</div>';
     return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=' + Math.round((W + 12) * 96 / 25.4) + '"><title>' + esc('Plano de plantación · ' + (m.titulo || '')) + '</title><style>'
       + '@media (pointer:coarse){.barra{font-size:36px;padding:26px 30px}.barra button{padding:22px 36px;border-radius:16px}}'
       + '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;padding:0;background:#555;font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:#111}'
@@ -4005,10 +4036,10 @@ const Nucleo = (function () {
       + '<div class="barra"><button type="button" onclick="window.print()">Imprimir o guardar en PDF</button><span>Papel A3 ' + (vertical ? 'vertical' : 'apaisado') + ', sin márgenes y con los gráficos de fondo activados. En A4 sale reducido al 71 %: vale la barra gráfica, no la escala escrita.</span>'
       + (ojo ? '<span style="background:#ffd60a;color:#111;padding:6px 10px;border-radius:8px;font-weight:600">' + esc(ojo) + '</span>' : '') + '</div>'
       + '<div class="hoja">' + svg
-      + '<div class="c" style="left:0;top:0;width:' + W + 'mm;height:30mm;background:#000;color:#fff;display:flex;align-items:center;gap:6mm">' + (m.logo ? '<img src="' + esc(m.logo) + '" alt="" style="height:30mm;display:block">' : '<span style="width:6mm"></span>')
+      + (tec ? cajetin : '<div class="c" style="left:0;top:0;width:' + W + 'mm;height:30mm;background:#000;color:#fff;display:flex;align-items:center;gap:6mm">' + (m.logo ? '<img src="' + esc(m.logo) + '" alt="" style="height:30mm;display:block">' : '<span style="width:6mm"></span>')
       + '<div style="flex:1;min-width:0"><div style="font-weight:700;line-height:1.1;overflow:hidden;' + (String(m.titulo || '').length > (vertical ? 30 : 52) ? 'font-size:5.4mm;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical' : 'font-size:8mm;white-space:nowrap;text-overflow:ellipsis') + '">' + esc(m.titulo || 'Plano de plantación') + '</div><div style="font-size:3.8mm;opacity:.85">' + esc(['Plano de plantación', m.subtitulo].filter(Boolean).join(' · ')) + '</div></div>'
       + '<div style="text-align:right;padding-right:8mm;font-size:3.2mm;opacity:.85;white-space:nowrap">' + esc(m.fecha || '') + '<br>Diseñador de Plantaciones<br>AgroAlmabe.System</div></div>'
-      + '<div class="c" style="left:0;top:30mm;width:' + W + 'mm;height:1.6mm;background:linear-gradient(90deg,' + K.azul + ',' + K.cian + ' 40%,' + K.verde + ' 70%,' + K.lima + ')"></div>'
+      + '<div class="c" style="left:0;top:30mm;width:' + W + 'mm;height:1.6mm;background:linear-gradient(90deg,' + K.azul + ',' + K.cian + ' 40%,' + K.verde + ' 70%,' + K.lima + ')"></div>')
       + (vertical
         // Hoja vertical: el dibujo arriba y, debajo, tres columnas (cifras, recintos y leyenda).
         ? '<div class="c" style="left:10mm;top:298mm;width:80mm;display:flex;flex-wrap:wrap;gap:3mm">' + htmlCifras + '</div>'
@@ -4185,7 +4216,7 @@ function avisoGuardado(e, automatico) {
   if (automatico && Date.now() - (avisoGuardado.t || 0) < 60000) return;
   avisoGuardado.t = Date.now();
   const lleno = e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014);
-  aviso(lleno ? 'No se ha guardado: la memoria de la app en esta tablet está llena. Descarga una «Copia de la lista» (paso 7) y borra de la lista los campos que ya no uses.'
+  aviso(lleno ? 'No se ha guardado: la memoria de la app en esta tablet está llena. Usa «Guardar todos en un archivo» (paso 7) y borra de la lista los campos que ya no uses.'
     : 'No se ha guardado: este navegador no deja guardar datos. Sal del modo incógnito o revisa los permisos del sitio; mientras, no cierres la app sin pasar los campos al USB.', true);
 }
 /* Texto que viene de fuera (nombres del USB, de un zip o de una copia) para un rótulo de Leaflet: bindTooltip pinta
@@ -4226,7 +4257,8 @@ async function pedir(url, servicio, senal) {
 }
 
 /* ------------------------------------------------------------------ mapa */
-const mapa = L.map('mapa', { preferCanvas: true, zoomControl: true, maxZoom: 21 }).setView([39.3, -3.7], 6);
+/* Sin el rótulo de créditos en la esquina del mapa: van, con el aviso legal, en «Créditos y aviso legal» (junto a la versión). */
+const mapa = L.map('mapa', { preferCanvas: true, zoomControl: true, maxZoom: 21, attributionControl: false }).setView([39.3, -3.7], 6);
 for (const id of ['modo', 'desfase', 'sinRed', 'lupa', 'edAjuste', 'edSimplificar', 'calculando']) { $('mapa').appendChild($(id)); L.DomEvent.disableClickPropagation($(id)); }
 { const a = document.createElement('div'); a.id = 'arriba'; $('mapa').appendChild(a); a.append($('modo'), $('sinRed')); }
 /* Sin conexión: qué funciona y qué no. El aviso va bajo la barra de modo y se cierra al tocarlo; vuelve si se pierde la red otra vez. */
@@ -5007,7 +5039,7 @@ $('fArchivo').onchange = async (e) => {
     else {
       let j;
       try { j = JSON.parse(await f.text()); } catch (e) { throw new Error('no es un GeoJSON (el texto no es JSON válido).'); }
-      if (j && j.campos && !j.type) throw new Error('es una copia de la lista de campos: se abre con «Recuperar copia», en la lista.');
+      if (j && j.campos && !j.type) throw new Error('es un archivo de proyectos guardados: se abre con «Abrir de un archivo», en el paso 1.');
       if (j && j.type === 'Topology') throw new Error('es un TopoJSON: expórtalo como GeoJSON.');
       pols = (j && Array.isArray(j.features) ? j.features : [j]).flatMap((x) => poligonosGeojson((x && x.geometry) || x));
       pols = pols.filter((p) => Array.isArray(p) && p.length && p.every((r) => Array.isArray(r) && r.length >= 3 && r.every((q) => Array.isArray(q) && typeof q[0] === 'number' && typeof q[1] === 'number')));
@@ -6362,6 +6394,7 @@ function verFinca(nombre, cs, b) {
 }
 function pintarLista() {
   const cs = campos(), caja = $('lista');
+  $('bProyectos').textContent = 'Proyectos guardados (' + cs.length + ')';
   const cerrados = () => [...caja.querySelectorAll('details.nivel')].filter((d) => !d.open).map((d) => d.dataset.k);
   const plegados = new Set(caja.querySelector('details.nivel') ? cerrados() : leer('plantadora.plegados', []));
   caja.innerHTML = '';
@@ -6540,10 +6573,18 @@ async function guardarCampo() {
   estado.idEditando = reg.id; pintarLista(); marcarGuardado(); recordarMarco(reg.diseno.calle, reg.diseno.paso);
   try { localStorage.removeItem(BORRADOR); localStorage.removeItem(CLAVE_PEND + 'borrador'); } catch (e) { /* sin almacenamiento */ }
   guardarPendientes(reg.id); pintarMapaCampo();
-  aviso('Campo guardado en la lista.');
+  pedirPersistencia();
+  aviso('Proyecto guardado en esta tablet. Otro día lo abres en «Proyectos guardados» (paso 1).');
   return true;
 }
 $('bGuardarCampo').onclick = () => guardarCampo();
+/* Pide al navegador que no tire lo guardado cuando ande justo de sitio (sin pedirlo, puede hacerlo sin avisar). */
+function pedirPersistencia() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* navegador sin esa función */ } }
+$('bProyectos').onclick = () => {
+  if (!campos().length) return aviso('Todavía no hay ninguno. Cuando acabes un diseño, pulsa «Guardar proyecto» (paso 6) y se queda guardado para otro día.', true, 8000);
+  irAPaso($('lista').closest('section'));
+  aviso('Tus proyectos guardados: pulsa «Abrir» en el que quieras seguir.');
+};
 $('bNuevo').onclick = async () => {
   if (!(await puedoDescartar())) return;
   cerrarSubsolado();
@@ -7204,7 +7245,7 @@ for (const e of Nucleo.PLANO_ESCALAS.filter((x) => x <= 10000)) $('planoEscala')
 function modeloPlano() {
   opcionesPlano();
   const r = estado.resultado, que = $('planoQue').value;
-  const base = { fecha: new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }), logo: logoPlano(), orto: $('chkPlanoOrto').checked,
+  const base = { fecha: new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }), logo: logoPlano(), orto: $('chkPlanoOrto').checked, estilo: $('chkPlanoTecnico').checked ? 'tecnico' : '',
     vertical: $('planoHoja').value === 'v', escala: +$('planoEscala').value || 0 };
   // «Lo que se ve en el mapa»: justo esa ventana. Si en ella no cae nada de la linde, se dice en vez de sacar una hoja vacía.
   const ventana = (poligonos) => {
@@ -7709,7 +7750,7 @@ $('bCopiaLista').onclick = () => {
   if (!l.length) return aviso('La lista está vacía.', true);
   const f = new Date(), url = URL.createObjectURL(new Blob([JSON.stringify({ plantadora: 1, campos: l })], { type: 'application/json' }));
   const a = document.createElement('a');
-  a.href = url; a.download = 'campos_plantadora_' + f.getFullYear() + String(f.getMonth() + 1).padStart(2, '0') + String(f.getDate()).padStart(2, '0') + '.json';
+  a.href = url; a.download = 'proyectos_AgroAlmabe_' + f.getFullYear() + String(f.getMonth() + 1).padStart(2, '0') + String(f.getDate()).padStart(2, '0') + '.json';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
   aviso('Copia descargada en «Descargas». Va sin cifrar, con los nombres de los clientes y las lindes: bórrala de la tablet cuando la tengas en otro sitio.', false, 9000);
 };
@@ -7730,11 +7771,14 @@ $('fLista').onchange = async (e) => {
       l.push(c); n++;
     }
     if (!escribir(CLAVE, l)) throw new Error('no cabe en esta tablet');
-    pintarLista();
+    pintarLista(); pedirPersistencia();
     aviso('Recuperados ' + n + ' campos' + (act ? ', ' + act + ' actualizados' : '') + (rep ? '; ' + rep + ' no, porque ya hay otro con el mismo nombre' : '')
       + (malos.length ? '; ' + malos.length + ' no, porque su diseño está roto: ' + malos.slice(0, 4).map((m) => '«' + m.campo + '» (' + m.error + ')').join('; ') + (malos.length > 4 ? '…' : '') : '') + '.', rep > 0 || malos.length > 0);
   } catch (err) { aviso('No se pudo recuperar: ' + err.message, true); }
 };
+
+/* Las licencias y el aviso legal no ocupan sitio en el panel: se abren (y se recogen) con el enlace de junto a la versión. */
+$('bCreditos').onclick = () => { const d = $('creditos'); d.hidden = !d.hidden; d.open = !d.hidden; if (!d.hidden) d.scrollIntoView({ block: 'nearest' }); };
 
 /* Borra todo lo que la app guarda en esta tablet (lista, borrador, último cliente y finca). Dos confirmaciones. */
 $('bBorrarTodo').onclick = async () => {
@@ -7742,7 +7786,7 @@ $('bBorrarTodo').onclick = async () => {
   const r1 = await preguntar('Se va a borrar de esta tablet todo lo que guarda la app: ' + (n === 1 ? 'el campo de la lista' : n ? 'los ' + fmt(n, 0) + ' campos de la lista' : 'la lista')
     + ', el diseño sin guardar, las pendientes calculadas, los mapas guardados para trabajar sin cobertura y el último cliente y finca. Lo que haya en el USB y las copias de «Descargas» no se tocan.', [['seguir', 'Seguir', 'peligro'], ['cancelar', 'Cancelar']]);
   if (r1 !== 'seguir') return;
-  const r2 = await preguntar('¿Seguro? No se puede deshacer. Si no tienes una «Copia de la lista», cancela y descárgala antes.', [['borrar', 'Sí, borrar todo', 'peligro'], ['cancelar', 'Cancelar']]);
+  const r2 = await preguntar('¿Seguro? No se puede deshacer. Si no los has guardado en un archivo (paso 7), cancela y hazlo antes.', [['borrar', 'Sí, borrar todo', 'peligro'], ['cancelar', 'Cancelar']]);
   if (r2 !== 'borrar') return;
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('plantadora.')) localStorage.removeItem(k); } catch (e) { return aviso('No se han podido borrar los datos: ' + mensajeError(e), true); }
   try { await caches.delete(CACHE_MAPAS); } catch (e) { /* sin caché: no había mapas */ }
