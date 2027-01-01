@@ -43,8 +43,12 @@ body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-s
   display: flex; align-items: center; gap: 12px; padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 0; overflow: hidden; }
 #franja img { display: block; height: 100%; width: auto; flex: 0 0 auto; }
 #franja h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.25rem; line-height: 1.15; font-weight: 700; letter-spacing: 0.01em; }
-@media (max-width: 600px) { :root { --cabecera: 44px; } #franja { gap: 8px; } #franja h1 { font-size: 0.92rem; } }
-@media (max-width: 360px) { #franja h1 { font-size: 0.82rem; } }
+#bProyectosArriba { flex: 0 0 auto; width: auto; margin: 0 10px 0 0; min-height: 44px; padding: 0 16px; border: 2px solid #c3e61c; border-radius: 10px; background: #000; color: #fff; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+#bProyectosArriba:hover, #bProyectosArriba:focus-visible { background: #c3e61c; color: #111; }
+#bProyectosArriba .corto { display: none; }
+@media (max-width: 600px) { :root { --cabecera: 44px; } #franja { gap: 8px; } #franja h1 { font-size: 0.8rem; }
+  #bProyectosArriba { min-height: 36px; padding: 0 7px; margin-right: 0; font-size: 0.75rem; border-radius: 8px; } #bProyectosArriba .largo { display: none; } #bProyectosArriba .corto { display: inline; } }
+@media (max-width: 360px) { #franja h1 { font-size: 0.72rem; } #bProyectosArriba { padding: 0 5px; font-size: 0.7rem; } }
 #mapa { flex: 1 1 auto; min-width: 0; height: 100%; }
 #tira { position: sticky; top: -12px; z-index: 5; margin: -12px -14px 0; padding: 6px 14px; background: var(--panel); border-bottom: 2px solid var(--line);
   display: flex; flex-direction: column; gap: 4px; }
@@ -309,7 +313,7 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--soft); pad
 </style>
 </head>
 <body>
-<header id="franja"><img src="logo-agroalmabe.png" alt="AgroAlmabe.System: plantación y diseño de tu cultivo" width="725" height="397"><h1>Diseñador de Plantaciones AgroAlmabe.System</h1></header>
+<header id="franja"><img src="logo-agroalmabe.png" alt="AgroAlmabe.System: plantación y diseño de tu cultivo" width="725" height="397"><h1>Diseñador de Plantaciones AgroAlmabe.System</h1><button id="bProyectosArriba" type="button"><span class="largo">Proyectos guardados</span><span class="corto">Proyectos</span> (<span id="nProyectos">0</span>)</button></header>
 <nav id="tiraPasos" aria-label="Ir a un paso"></nav>
 <div id="mapa" role="application" aria-label="Mapa"></div>
 <div id="modo" hidden></div>
@@ -698,7 +702,7 @@ const Nucleo = (function () {
   'use strict';
   /* Versión de la app: la misma aquí y en sw.js (prueba_rend.mjs falla si difieren). Se ve en el pie y va en el
      .json del diseño que se escribe en el USB. Cambiarla en los dos sitios en cada publicación. */
-  const VERSION = '2027.01.02';
+  const VERSION = '2027.01.03';
   const RAD = Math.PI / 180;
   const A_GRS80 = 6378137, F_GRS80 = 1 / 298.257222101, E2 = F_GRS80 * (2 - F_GRS80);
 
@@ -6398,7 +6402,7 @@ function verFinca(nombre, cs, b) {
 }
 function pintarLista() {
   const cs = campos(), caja = $('lista');
-  $('bProyectos').textContent = 'Proyectos guardados (' + cs.length + ')';
+  $('bProyectos').textContent = 'Proyectos guardados (' + cs.length + ')'; $('nProyectos').textContent = cs.length;
   const cerrados = () => [...caja.querySelectorAll('details.nivel')].filter((d) => !d.open).map((d) => d.dataset.k);
   const plegados = new Set(caja.querySelector('details.nivel') ? cerrados() : leer('plantadora.plegados', []));
   caja.innerHTML = '';
@@ -6584,6 +6588,7 @@ async function guardarCampo() {
 $('bGuardarCampo').onclick = () => guardarCampo();
 /* Pide al navegador que no tire lo guardado cuando ande justo de sitio (sin pedirlo, puede hacerlo sin avisar). */
 function pedirPersistencia() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* navegador sin esa función */ } }
+$('bProyectosArriba').onclick = () => $('bProyectos').click();
 $('bProyectos').onclick = () => {
   if (!campos().length) return aviso('Todavía no hay ninguno. Cuando acabes un diseño, pulsa «Guardar proyecto» (paso 6) y se queda guardado para otro día.', true, 8000);
   irAPaso($('lista').closest('section'));
